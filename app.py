@@ -11,6 +11,8 @@ from cryptography.fernet import Fernet
 
 app = Flask(__name__)
 
+# 수정본 입력 _261130hiz 
+
 # 플라스크 세션 암호화 키 설정
 app.secret_key = "appez_schedule_secure_secret_key"
 
