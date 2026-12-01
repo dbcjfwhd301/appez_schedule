@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
     <title>앱이지(Appez) 점검 일정 관리 시스템</title>
     <style>
         :root { color-scheme: dark; }
@@ -119,7 +120,7 @@
             </div>
             <div class="form-group">
                 <label>PIN 번호 입력</label>
-                <input type="password" id="pinInput" placeholder="업체 PIN(4자리)" maxlength="30" onkeyup="if(event.key==='Enter') fetchSchedule()">
+                <input type="password" id="pinInput" placeholder="업체 PIN(6자리)" maxlength="30" onkeyup="if(event.key==='Enter') fetchSchedule()">
             </div>
             <button type="button" class="btn" onclick="fetchSchedule()">접속하기</button>
         </div>
@@ -163,12 +164,16 @@
     <div id="addEngModal" class="modal-overlay">
         <div class="modal-content">
             <h3>➕ 방문 엔지니어 추가</h3>
-            <div class="form-group"><label>성함 *</label><input type="text" id="addEngName" placeholder="홍길동"></div>
+            <div class="form-group"><label>성함 *</label><input type="text" id="addEngName"></div>
             <div class="form-group"><label>성별 *</label>
                 <select id="addEngGender"><option value="남">남</option><option value="여">여</option></select>
             </div>
-            <div class="form-group"><label>연락처 *</label><input type="text" id="addEngPhone" placeholder="01012345678"></div>
-            <div class="form-group"><label>생년월일 (8자리) *</label><input type="text" id="addEngBirth" placeholder="19900101" maxlength="10"></div>
+            <div class="form-group"><label>연락처 *</label><input type="text" id="addEngPhone"></div>
+            <!-- 모달: 신규 엔지니어 추가 내 생년월일 입력란 -->
+            <div class="form-group">
+                <label>생년월일 *</label>
+                <input type="date" id="addEngBirth" onclick="try { this.showPicker(); } catch (e) {}">
+            </div>
             <div class="form-group"><label>이메일 *</label><input type="email" id="addEngEmail" placeholder="example@company.com"></div>
             <div class="modal-btn-group">
                 <button type="button" class="btn btn-cancel" onclick="closeModal('addEngModal')">취소</button>
@@ -177,18 +182,21 @@
         </div>
     </div>
 
-    <!-- 모달: 엔지니어 정보 수정 -->
+    <!-- 모달: 엔지니어 정보 수정 전체 -->
     <div id="editEngModal" class="modal-overlay">
         <div class="modal-content">
             <h3>✏️ 엔지니어 정보 수정</h3>
             <input type="hidden" id="editEngRowIndex">
             <input type="hidden" id="editEngOrigName">
-            <div class="form-group"><label>성함 *</label><input type="text" id="editEngName"></div>
+            <div class="form-group"><label>성함 *</label><input type="text" id="editEngName" placeholder="홍길동"></div>
             <div class="form-group"><label>성별 *</label>
                 <select id="editEngGender"><option value="남">남</option><option value="여">여</option></select>
             </div>
-            <div class="form-group"><label>연락처 *</label><input type="text" id="editEngPhone"></div>
-            <div class="form-group"><label>생년월일 *</label><input type="text" id="editEngBirth"></div>
+            <div class="form-group"><label>연락처 *</label><input type="text" id="editEngPhone" placeholder="01012345678"></div>
+            <div class="form-group">
+                <label>생년월일 *</label>
+                <input type="date" id="editEngBirth" onclick="try { this.showPicker(); } catch (e) {}">
+            </div>
             <div class="form-group"><label>이메일 *</label><input type="email" id="editEngEmail" placeholder="example@company.com"></div>
             <div class="modal-btn-group">
                 <button type="button" class="btn btn-cancel" onclick="closeModal('editEngModal')">취소</button>
@@ -210,6 +218,83 @@
     </div>
 
     <script>
+        function getCsrfToken() {
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            return meta ? meta.getAttribute('content') : '';
+        }
+
+        function setCsrfToken(token) {
+            if (!token) return;
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            if (meta) meta.setAttribute('content', token);
+        }
+
+        const _origFetch = window.fetch;
+        window.fetch = async function(url, options = {}) {
+            const opts = { ...options };
+            const method = (opts.method || 'GET').toUpperCase();
+            if (method !== 'GET' && method !== 'HEAD') {
+                opts.headers = {
+                    ...(opts.headers || {}),
+                    'X-CSRF-Token': getCsrfToken()
+                };
+            }
+            let response = await _origFetch(url, opts);
+
+            if (response.status === 403 && url !== '/logout') {
+                alert("세션이 만료되어 페이지를 새로고침합니다.");
+                window.location.reload();
+                return new Promise(() => {});
+            }
+
+            // 서버 세션만 유실된 경우 현재 탭의 PIN으로 자동 재인증 후 원래 요청 재시도
+            if (response.status === 401 && url !== '/logout' && url !== '/check-schedule') {
+                const savedPin = sessionStorage.getItem('login_pin');
+                const savedMonth = sessionStorage.getItem('login_month');
+                if (savedPin && savedMonth) {
+                    const reauthRes = await _origFetch('/check-schedule', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-Token': getCsrfToken()
+                        },
+                        body: JSON.stringify({ pin: savedPin, target_month: savedMonth })
+                    });
+                    const reauthData = await reauthRes.json();
+                    if (reauthData.status === 'success') {
+                        if (reauthData.csrf_token) setCsrfToken(reauthData.csrf_token);
+                        const retryOpts = {
+                            ...opts,
+                            headers: {
+                                ...(opts.headers || {}),
+                                'X-CSRF-Token': getCsrfToken()
+                            }
+                        };
+                        return _origFetch(url, retryOpts);
+                    }
+                }
+
+                sessionStorage.removeItem('login_pin');
+                sessionStorage.removeItem('login_month');
+                sessionStorage.removeItem('user_idle_expires');
+                alert("인증 세션이 만료되었습니다. 다시 로그인해주세요.");
+                window.location.replace('/');
+                return new Promise(() => {});
+            }
+
+            return response;
+        };
+
+        function escapeHtml(value) {
+            if (value === null || value === undefined) return '';
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         const IDLE_TIMEOUT_SECONDS = 10 * 60;
         const IDLE_TIMEOUT_MS = IDLE_TIMEOUT_SECONDS * 1000;
 
@@ -312,20 +397,19 @@
             sessionStorage.removeItem('user_idle_expires');
 
             try {
-                await fetch('/logout', { method: 'POST' });
+                await fetch('/logout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ role: 'user' })
+                });
             } catch (e) {}
-
-            document.querySelectorAll('.modal-overlay').forEach(m => m.style.display = 'none');
-            document.getElementById('userSessionBar').style.display = 'none';
-            document.getElementById('resultSection').style.display = 'none';
-            document.getElementById('pinInput').value = '';
-            document.getElementById('loginSection').style.display = 'block';
 
             if (isExpired) {
                 alert("장시간 활동이 없어 자동 로그아웃되었습니다.\n다시 로그인해주세요.");
             } else {
                 alert("로그아웃되었습니다.");
             }
+            window.location.replace('/');
         }
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -359,6 +443,7 @@
                     body: JSON.stringify({ pin, target_month: targetMonth })
                 });
                 const data = await res.json();
+                if (data.csrf_token) setCsrfToken(data.csrf_token);
 
                 if (data.status === 'admin_success') {
                     sessionStorage.removeItem('login_pin');
@@ -425,9 +510,9 @@
                 const birthVal = (eng.생년월일 || '').trim();
                 const emailVal = (eng.이메일 || '').trim();
                 let infoParts = [];
-                if (phoneVal) infoParts.push(`연락처: <b>${phoneVal}</b>`);
-                if (birthVal) infoParts.push(`생년월일: <b>${birthVal}</b>`);
-                if (emailVal) infoParts.push(`이메일: <b>${emailVal}</b>`);
+                if (phoneVal) infoParts.push(`연락처: <b>${escapeHtml(phoneVal)}</b>`);
+                if (birthVal) infoParts.push(`생년월일: <b>${escapeHtml(birthVal)}</b>`);
+                if (emailVal) infoParts.push(`이메일: <b>${escapeHtml(emailVal)}</b>`);
                 const infoHtml = infoParts.length > 0
                     ? `<div class="eng-info">${infoParts.join(' &nbsp;/&nbsp; ')}</div>`
                     : '';
@@ -435,12 +520,12 @@
                 html += `
                     <div class="eng-card">
                         <div class="eng-header">
-                            <span class="eng-name">👤 ${eng.이름} ${eng.성별 ? `<span style="font-size:13px; color:#8b949e; font-weight:normal;">(${eng.성별})</span>` : ''}</span>
-                            <span class="status-badge ${badgeClass}">${statusText}</span>
+                            <span class="eng-name">👤 ${escapeHtml(eng.이름)} ${eng.성별 ? `<span style="font-size:13px; color:#8b949e; font-weight:normal;">(${escapeHtml(eng.성별)})</span>` : ''}</span>
+                            <span class="status-badge ${badgeClass}">${escapeHtml(statusText)}</span>
                         </div>
-                        <div class="eng-schedule-tag">📅 ${eng.점검일자 || '일자미정'} &nbsp;|&nbsp; ⏰ ${eng.점검시간 || '시간미정'}</div>
+                        <div class="eng-schedule-tag">📅 ${escapeHtml(eng.점검일자 || '일자미정')} &nbsp;|&nbsp; ⏰ ${escapeHtml(eng.점검시간 || '시간미정')}</div>
                         ${infoHtml}
-                        ${eng.비고 ? `<div class="eng-note">📌 ${eng.비고}</div>` : ''}
+                        ${eng.비고 ? `<div class="eng-note">📌 ${escapeHtml(eng.비고)}</div>` : ''}
                         <div class="eng-btn-row">
                             <button type="button" id="confirmBtn_${idx}" class="btn-confirm-eng" ${confirmDisabledAttr} onclick="confirmSingleEngineer(${idx})">${confirmBtnLabel}</button>
                             <button type="button" id="reschedBtn_${idx}" class="btn-resched-eng" ${reschedDisabledAttr} onclick="openRescheduleModal(${idx})">📅 일정 변경 요청</button>
@@ -571,6 +656,12 @@
                 return;
             }
 
+            const phoneDigits = phone.replace(/[^0-9]/g, '');
+            if (!/^01[016789]\d{8}$/.test(phoneDigits)) {
+                alert("연락처는 010으로 시작하는 숫자 11자리(예: 01012345678)로 입력해주세요.");
+                return;
+            }
+
             showLoading("엔지니어를 등록 중입니다...");
             try {
                 const res = await fetch('/confirm-schedule', {
@@ -580,7 +671,7 @@
                         company_name: currentCompany,
                         target_month: currentMonth,
                         change_type: 'add_engineer',
-                        person_data: { name, gender, phone, birth, email }
+                        person_data: { name, gender, phone: phoneDigits, birth, email }
                     })
                 });
                 const data = await res.json();
@@ -601,13 +692,16 @@
         function openEditEngModal(idx) {
             const eng = currentEngineers[idx];
             if (!eng) return;
+
             document.getElementById('editEngRowIndex').value = eng.row_index;
             document.getElementById('editEngOrigName').value = eng.이름;
-            document.getElementById('editEngName').value = eng.이름;
-            document.getElementById('editEngGender').value = eng.성별 || '남';
-            document.getElementById('editEngPhone').value = eng.raw_phone || '';
-            document.getElementById('editEngBirth').value = eng.raw_birth || '';
-            document.getElementById('editEngEmail').value = eng.raw_email || '';
+
+            document.getElementById('editEngName').value = '';
+            document.getElementById('editEngGender').value = '남';
+            document.getElementById('editEngPhone').value = '';
+            document.getElementById('editEngBirth').value = '';
+            document.getElementById('editEngEmail').value = '';
+
             document.getElementById('editEngModal').style.display = 'flex';
         }
 
@@ -625,6 +719,12 @@
                 return;
             }
 
+            const phoneDigits = phone.replace(/[^0-9]/g, '');
+            if (!/^01[016789]\d{8}$/.test(phoneDigits)) {
+                alert("연락처는 010으로 시작하는 숫자 11자리(예: 01012345678)로 입력해주세요.");
+                return;
+            }
+
             showLoading("정보를 수정 중입니다...");
             try {
                 const res = await fetch('/confirm-schedule', {
@@ -636,7 +736,7 @@
                         change_type: 'edit_engineer',
                         row_index: parseInt(rowIndex, 10),
                         target_engineer_name: origName,
-                        person_data: { name, gender, phone, birth, email }
+                        person_data: { name, gender, phone: phoneDigits, birth, email }
                     })
                 });
                 const data = await res.json();

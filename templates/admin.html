@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
     <title>관리자 페이지 - 일정관리 시스템</title>
     <style>
         :root { color-scheme: dark; }
@@ -59,6 +60,8 @@
         
         .status-req { background-color: #4a3a16; color: #ffca28; font-weight: bold; padding: 4px 8px; border-radius: 4px; display: inline-block; }
         .status-done { background-color: #1a3a22; color: #4caf50; font-weight: bold; padding: 4px 8px; border-radius: 4px; display: inline-block; }
+        .status-new-add { background-color: #4a2511; color: #ff9800; border: 1px solid #ff7f00; font-weight: bold; padding: 4px 8px; border-radius: 4px; display: inline-block; margin-bottom: 4px; }
+        tr.row-new-add { background-color: rgba(255, 127, 0, 0.12); }
         
         .btn-approve { background: #28a745; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; }
         .btn-reject { background: #dc3545; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; margin-left: 5px; }
@@ -170,10 +173,10 @@
                 <thead>
                     <tr>
                         <th style="width: 36px;"><input type="checkbox" id="selectAllSchedules" onchange="toggleAllSchedules(this)" title="전체 선택/해제"></th>
-                        <th>업체명</th><th>성함</th><th>생년월일</th><th>이메일</th><th>연락처</th><th>점검일자</th><th>점검시간</th><th>상태</th><th>비고</th><th>관리 조치</th>
+                        <th>업체명</th><th>성함</th><th>성별</th><th>생년월일</th><th>이메일</th><th>연락처</th><th>점검일자</th><th>점검시간</th><th>상태</th><th>비고</th><th>관리 조치</th>
                     </tr>
                 </thead>
-                <tbody id="scheduleTableBody"><tr><td colspan="11">데이터를 불러오는 중입니다...</td></tr></tbody>
+                <tbody id="scheduleTableBody"><tr><td colspan="12">데이터를 불러오는 중입니다...</td></tr></tbody>
             </table>
         </div>
 
@@ -221,7 +224,7 @@
         <div class="modal-content">
             <h3>🏢 신규 업체 추가</h3>
             <div class="form-group"><label>업체명 *</label><input type="text" id="addCompName" placeholder="예: (주)앱이지"></div>
-            <div class="form-group"><label>접속 PIN 번호 (4자리) *</label><input type="text" id="addCompPin" placeholder="예: 1234" maxlength="10"></div>
+            <div class="form-group"><label>접속 PIN 번호 (6자리) *</label><input type="text" id="addCompPin" placeholder="예: 123456" maxlength="6"></div>
             <div class="form-group"><label>고정 점검시각 (선택)</label><input type="text" id="addCompTime" placeholder="예: 10:00 (없으면 빈칸)"></div>
             <div class="form-group"><label>비고 (선택)</label><input type="text" id="addCompNote" placeholder="특이사항 입력"></div>
             <div class="modal-btn-group">
@@ -237,7 +240,7 @@
             <h3>🏢 업체 정보 수정</h3>
             <input type="hidden" id="editCompRowIndex">
             <div class="form-group"><label>업체명</label><input type="text" id="editCompName"></div>
-            <div class="form-group"><label>접속 PIN 번호</label><input type="text" id="editCompPin" placeholder="숫자 4자리 권장"></div>
+            <div class="form-group"><label>접속 PIN 번호 (6자리)</label><input type="text" id="editCompPin" placeholder="숫자 6자리 입력" maxlength="6"></div>
             <div class="form-group"><label>고정 점검시각</label><input type="text" id="editCompTime" placeholder="예: 10:00 (없으면 빈칸)"></div>
             <div class="form-group"><label>비고</label><input type="text" id="editCompNote"></div>
             <div class="modal-btn-group">
@@ -248,6 +251,46 @@
     </div>
 
     <script>
+        function getCsrfToken() {
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            return meta ? meta.getAttribute('content') : '';
+        }
+
+        function setCsrfToken(token) {
+            if (!token) return;
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            if (meta) meta.setAttribute('content', token);
+        }
+
+        const _origFetch = window.fetch;
+        window.fetch = async function(url, options = {}) {
+            const opts = { ...options };
+            const method = (opts.method || 'GET').toUpperCase();
+            if (method !== 'GET' && method !== 'HEAD') {
+                opts.headers = {
+                    ...(opts.headers || {}),
+                    'X-CSRF-Token': getCsrfToken()
+                };
+            }
+            const response = await _origFetch(url, opts);
+            if (response.status === 403 && url !== '/logout') {
+                alert("세션이 만료되어 로그인 화면으로 이동합니다.");
+                window.location.replace('/');
+                return new Promise(() => {});
+            }
+            return response;
+        };
+
+        function escapeHtml(value) {
+            if (value === null || value === undefined) return '';
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         const ADMIN_IDLE_TIMEOUT_SECONDS = 10 * 60;
         const ADMIN_IDLE_TIMEOUT_MS = ADMIN_IDLE_TIMEOUT_SECONDS * 1000;
 
@@ -322,7 +365,13 @@
             sessionStorage.removeItem('admin_idle_expires');
 
             try {
-                await fetch('/logout', { method: 'POST' });
+                const res = await fetch('/logout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ role: 'admin' })
+                });
+                const data = await res.json();
+                if (data.csrf_token) setCsrfToken(data.csrf_token);
             } catch (e) {}
 
             if (isExpired) {
@@ -361,7 +410,7 @@
 
         async function loadMonthSchedules(month) {
             document.getElementById('currentSelectedMonth').innerText = month;
-            document.getElementById('scheduleTableBody').innerHTML = `<tr><td colspan="11">조회 중...</td></tr>`;
+            document.getElementById('scheduleTableBody').innerHTML = `<tr><td colspan="12">조회 중...</td></tr>`;
             resetSelectionUI();
 
             showLoading(`[${month}] 일정 데이터를 불러오는 중입니다...`);
@@ -376,7 +425,7 @@
                     rawSchedules = data.schedules;
                     filterAndRenderSchedules();
                 } else {
-                    document.getElementById('scheduleTableBody').innerHTML = `<tr><td colspan="11" style="color:#f85149;">${data.message}</td></tr>`;
+                    document.getElementById('scheduleTableBody').innerHTML = `<tr><td colspan="12" style="color:#f85149;">${escapeHtml(data.message)}</td></tr>`;
                 }
             } catch (e) {
                 alert("통신 오류 발생");
@@ -479,35 +528,104 @@
                 processed = processed.filter(i => i.점검일자 && i.점검일자.includes(filterVal));
             }
             
+            const getConfirmType = (item) => {
+                if (item.confirm_type) return item.confirm_type;
+                const note = item.비고 || '';
+                if (note.includes('[추가확인필요]')) return 'add';
+                if (note.includes('[수정확인필요]')) return 'edit';
+                return '';
+            };
+
+            // 정렬 우선순위: 1) 인원추가/정보수정 확인필요 -> 2) 일정변경요청 -> 3) 점검일자·시간 순
             processed.sort((a, b) => {
+                const aConfirm = Boolean(getConfirmType(a));
+                const bConfirm = Boolean(getConfirmType(b));
+                if (aConfirm && !bConfirm) return -1;
+                if (!aConfirm && bConfirm) return 1;
+
                 const aIsReq = a.상태 && a.상태.includes('일정변경요청');
                 const bIsReq = b.상태 && b.상태.includes('일정변경요청');
                 if (aIsReq && !bIsReq) return -1;
                 if (!aIsReq && bIsReq) return 1;
+
                 if ((a.점검일자 || "") !== (b.점검일자 || "")) return (a.점검일자 || "").localeCompare(b.점검일자 || "");
                 return (a.점검시간 || "").localeCompare(b.점검시간 || "");
             });
 
             const tbody = document.getElementById('scheduleTableBody');
-            if (processed.length === 0) { tbody.innerHTML = `<tr><td colspan="11">일정이 없습니다.</td></tr>`; return; }
+            if (processed.length === 0) { tbody.innerHTML = `<tr><td colspan="12">일정이 없습니다.</td></tr>`; return; }
 
             let html = '';
             processed.forEach(item => {
-                let statusBadge = item.상태.includes('변경요청') ? `<span class="status-req">${item.상태}</span>` : (item.상태.includes('완료') ? `<span class="status-done">${item.상태}</span>` : item.상태);
+                const rowIdx = Number(item.row_index);
+                const cType = getConfirmType(item);
+                const safeStatus = escapeHtml(item.상태);
+
+                let statusBadge = item.상태.includes('변경요청')
+                    ? `<span class="status-req">${safeStatus}</span>`
+                    : (item.상태.includes('완료') ? `<span class="status-done">${safeStatus}</span>` : safeStatus);
+
+                if (cType === 'add') {
+                    statusBadge = `<span class="status-new-add">🆕 인원추가 확인필요</span><br>${statusBadge}`;
+                } else if (cType === 'edit') {
+                    statusBadge = `<span class="status-new-add">✏️ 정보수정 확인필요</span><br>${statusBadge}`;
+                }
                 
-                let actionBtns = `<button class="btn-edit" onclick="openAdminEditModal(${item.row_index})">✏️ 직접 수정</button>`;
+                let actionBtns = `<button class="btn-edit" onclick="openAdminEditModal(${rowIdx})">✏️ 직접 수정</button>`;
+                if (cType) {
+                    actionBtns += `<button class="btn-approve" style="width:100%; margin-bottom:4px;" onclick="confirmAddedEngineer(${rowIdx})">✅ 내용 확인</button>`;
+                }
                 if (item.상태.includes('일정변경요청')) {
-                    actionBtns += `<div style="display:flex; justify-content:center; gap:5px;"><button class="btn-approve" onclick="processReschedule(${item.row_index}, 'approve')">승인</button><button class="btn-reject" onclick="processReschedule(${item.row_index}, 'reject')">반려</button></div>`;
+                    actionBtns += `<div style="display:flex; justify-content:center; gap:5px;"><button class="btn-approve" onclick="processReschedule(${rowIdx}, 'approve')">승인</button><button class="btn-reject" onclick="processReschedule(${rowIdx}, 'reject')">반려</button></div>`;
                 }
 
-                html += `<tr>
-                    <td><input type="checkbox" class="sched-checkbox" value="${item.row_index}" onchange="updateSelectedCount()"></td>
-                    <td><b>${item.업체명}</b></td><td>${item.이름}</td><td>${item.생년월일}</td><td>${item.이메일 || '-'}</td><td>${item.연락처}</td>
-                    <td>${item.점검일자}</td><td>${item.점검시간}</td><td>${statusBadge}</td><td style="text-align:left;">${item.비고}</td>
+                html += `<tr class="${cType ? 'row-new-add' : ''}">
+                    <td><input type="checkbox" class="sched-checkbox" value="${rowIdx}" onchange="updateSelectedCount()"></td>
+                    <td><b>${escapeHtml(item.업체명)}</b></td>
+                    <td>${escapeHtml(item.이름)}</td>
+                    <td>${escapeHtml(item.성별 || '-')}</td>
+                    <td>${escapeHtml(item.생년월일 || '-')}</td>
+                    <td>${escapeHtml(item.이메일 || '-')}</td>
+                    <td>${escapeHtml(item.연락처 || '-')}</td>
+                    <td>${escapeHtml(item.점검일자)}</td>
+                    <td>${escapeHtml(item.점검시간)}</td>
+                    <td>${statusBadge}</td>
+                    <td style="text-align:left;">${escapeHtml(item.비고)}</td>
                     <td>${actionBtns}</td>
                 </tr>`;
             });
             tbody.innerHTML = html;
+        }
+
+        async function confirmAddedEngineer(rowIndex) {
+            const item = rawSchedules.find(s => s.row_index === rowIndex);
+            const targetLabel = item ? `[${item.업체명} - ${item.이름}]` : '해당 엔지니어';
+            if (!confirm(`${targetLabel}의 추가 등록 내용을 확인 완료 처리하시겠습니까?\n확인 시 기재된 개인정보(성별, 생년월일, 이메일, 연락처)는 즉시 삭제됩니다.`)) {
+                return;
+            }
+
+            showLoading("추가 엔지니어 확인 및 개인정보 삭제 처리 중입니다...");
+            try {
+                const res = await fetch('/admin/confirm-added-engineer', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        target_month: selectedMonth,
+                        row_index: rowIndex
+                    })
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    alert("✅ " + data.message);
+                    await loadMonthSchedules(selectedMonth);
+                } else {
+                    alert("⚠️ 처리 실패: " + data.message);
+                }
+            } catch (e) {
+                alert("통신 중 오류가 발생했습니다.");
+            } finally {
+                hideLoading();
+            }
         }
 
         function resetDateFilter() {
@@ -547,7 +665,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         target_month: selectedMonth,
-                        row_index: parseInt(document.getElementById('editRowIndex').value),
+                        row_index: parseInt(document.getElementById('editRowIndex').value, 10),
                         updated_data: updated_data
                     })
                 });
@@ -742,10 +860,10 @@
             currentBatchData.forEach((item, idx) => {
                 html += `
                     <tr>
-                        <td><input type="text" id="batch_company_${idx}" value="${item.업체명 || ''}" style="width:100%; box-sizing:border-box; padding:5px; background:#0d1117; color:#fff; border:1px solid #30363d;"></td>
-                        <td><input type="text" id="batch_name_${idx}" value="${item.이름 || ''}" style="width:100%; box-sizing:border-box; padding:5px; background:#0d1117; color:#fff; border:1px solid #30363d;"></td>
-                        <td><input type="text" id="batch_date_${idx}" value="${item.점검일자 || ''}" style="width:100%; box-sizing:border-box; padding:5px; background:#0d1117; color:#fff; border:1px solid #30363d;"></td>
-                        <td><input type="text" id="batch_time_${idx}" value="${item.점검시간 || ''}" style="width:100%; box-sizing:border-box; padding:5px; background:#0d1117; color:#fff; border:1px solid #30363d;"></td>
+                        <td><input type="text" id="batch_company_${idx}" value="${escapeHtml(item.업체명 || '')}" style="width:100%; box-sizing:border-box; padding:5px; background:#0d1117; color:#fff; border:1px solid #30363d;"></td>
+                        <td><input type="text" id="batch_name_${idx}" value="${escapeHtml(item.이름 || '')}" style="width:100%; box-sizing:border-box; padding:5px; background:#0d1117; color:#fff; border:1px solid #30363d;"></td>
+                        <td><input type="text" id="batch_date_${idx}" value="${escapeHtml(item.점검일자 || '')}" style="width:100%; box-sizing:border-box; padding:5px; background:#0d1117; color:#fff; border:1px solid #30363d;"></td>
+                        <td><input type="text" id="batch_time_${idx}" value="${escapeHtml(item.점검시간 || '')}" style="width:100%; box-sizing:border-box; padding:5px; background:#0d1117; color:#fff; border:1px solid #30363d;"></td>
                         <td><button type="button" style="background:#dc3545; color:#fff; border:none; padding:5px 10px; border-radius:4px; cursor:pointer;" onclick="removeBatchRow(${idx})">삭제</button></td>
                     </tr>
                 `;
@@ -844,15 +962,16 @@
 
             let html = '';
             rawCompanies.forEach(comp => {
+                const rowIdx = Number(comp.row_index);
                 let editBtn = comp.업체명 === '관리자' 
                     ? `<span style="color:#8b949e; font-size:11px;">(시스템 계정)</span>` 
-                    : `<button class="btn-edit" onclick="openCompanyEditModal(${comp.row_index})">✏️ 정보 수정</button>`;
+                    : `<button class="btn-edit" onclick="openCompanyEditModal(${rowIdx})">✏️ 정보 수정</button>`;
                 
                 html += `<tr>
-                    <td><b>${comp.업체명}</b></td>
-                    <td style="color:#ff7f00; font-weight:bold;">${comp.PIN}</td>
-                    <td>${comp.점검시각 || '-'}</td>
-                    <td style="text-align:left;">${comp.비고}</td>
+                    <td><b>${escapeHtml(comp.업체명)}</b></td>
+                    <td style="color:#ff7f00; font-weight:bold;">${escapeHtml(comp.PIN)}</td>
+                    <td>${escapeHtml(comp.점검시각 || '-')}</td>
+                    <td style="text-align:left;">${escapeHtml(comp.비고)}</td>
                     <td>${editBtn}</td>
                 </tr>`;
             });
@@ -868,15 +987,22 @@
         }
 
         async function submitCompanyAdd() {
+            const compName = document.getElementById('addCompName').value.trim();
+            const pin = document.getElementById('addCompPin').value.trim();
             const new_company = {
-                "업체명": document.getElementById('addCompName').value.trim(),
-                "PIN": document.getElementById('addCompPin').value.trim(),
+                "업체명": compName,
+                "PIN": pin,
                 "점검시각": document.getElementById('addCompTime').value.trim(),
                 "비고": document.getElementById('addCompNote').value.trim()
             };
 
-            if (!new_company["업체명"] || !new_company["PIN"]) {
+            if (!compName || !pin) {
                 alert("업체명과 접속 PIN 번호를 모두 입력해주세요.");
+                return;
+            }
+
+            if (compName.toLowerCase() !== '관리자' && compName.toLowerCase() !== 'admin' && !/^\d{6}$/.test(pin)) {
+                alert("업체 접속 PIN 번호는 숫자 6자리로 입력해주세요.");
                 return;
             }
 
@@ -914,19 +1040,26 @@
         }
 
         async function submitCompanyEdit() {
+            const compName = document.getElementById('editCompName').value.trim();
+            const pin = document.getElementById('editCompPin').value.trim();
             const updated_data = {
-                "업체명": document.getElementById('editCompName').value.trim(),
-                "PIN": document.getElementById('editCompPin').value.trim(),
+                "업체명": compName,
+                "PIN": pin,
                 "점검시각": document.getElementById('editCompTime').value.trim(),
                 "비고": document.getElementById('editCompNote').value.trim()
             };
+
+            if (compName.toLowerCase() !== '관리자' && compName.toLowerCase() !== 'admin' && !/^\d{6}$/.test(pin)) {
+                alert("업체 접속 PIN 번호는 숫자 6자리로 입력해주세요.");
+                return;
+            }
 
             showLoading("업체 정보를 수정 중입니다...");
             try {
                 const res = await fetch('/admin/edit-company', {
                     method: 'POST', 
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ row_index: parseInt(document.getElementById('editCompRowIndex').value), updated_data: updated_data })
+                    body: JSON.stringify({ row_index: parseInt(document.getElementById('editCompRowIndex').value, 10), updated_data: updated_data })
                 });
                 const data = await res.json();
                 if (data.status === 'success') {
