@@ -167,7 +167,14 @@ def decrypt_pii(cipher_text):
         return text
 
 
-def get_google_sheet(sheet_name):
+def get_target_months():
+    now = datetime.now()
+    curr_m = f"{now.month}월"
+    next_m = "1월" if now.month == 12 else f"{now.month + 1}월"
+    return curr_m, next_m
+
+
+def get_spreadsheet_doc():
     scope = [
         "https://spreadsheets.google.com/feeds",
         "https://www.googleapis.com/auth/drive"
@@ -175,7 +182,12 @@ def get_google_sheet(sheet_name):
     creds_path = os.environ.get("GOOGLE_CREDENTIALS_PATH", "credentials.json")
     creds = ServiceAccountCredentials.from_json_keyfile_name(creds_path, scope)
     client_gs = gspread.authorize(creds)
-    doc = client_gs.open("automation")
+    return client_gs.open("automation")
+
+
+def get_google_sheet(sheet_name, doc=None):
+    if doc is None:
+        doc = get_spreadsheet_doc()
 
     try:
         sheet = doc.worksheet(sheet_name)
@@ -184,6 +196,90 @@ def get_google_sheet(sheet_name):
         sheet.append_row(["업체명", "이름", "성별", "연락처", "생년월일", "이메일", "점검일자", "점검시간", "상태", "비고"])
 
     return sheet
+
+
+def _fetch_company_month_schedules(doc, target_month, company_name):
+    try:
+        sheet = doc.worksheet(target_month)
+    except Exception:
+        return []
+
+    records = sheet.get_all_records()
+    result = []
+    for idx, raw_row in enumerate(records, start=2):
+        row = {str(k).strip(): v for k, v in raw_row.items()}
+        if str(row.get("업체명", "")).strip() == company_name:
+            dec_phone = decrypt_pii(row.get("연락처", ""))
+            dec_birth = decrypt_pii(row.get("생년월일", ""))
+            dec_email = decrypt_pii(row.get("이메일", ""))
+
+            result.append({
+                "row_index": idx,
+                "업체명": company_name,
+                "이름": str(row.get("이름", "")).strip(),
+                "성별": str(row.get("성별", "")).strip(),
+                "연락처": mask_phone(dec_phone),
+                "raw_phone": dec_phone,
+                "생년월일": format_birthdate(dec_birth),
+                "raw_birth": dec_birth,
+                "이메일": dec_email,
+                "raw_email": dec_email,
+                "점검일자": str(row.get("점검일자", "")).strip(),
+                "점검시간": str(row.get("점검시간", "")).strip(),
+                "상태": str(row.get("상태", "")).strip(),
+                "비고": str(row.get("비고", "")).strip()
+            })
+    return result
+
+
+def _fetch_admin_month_schedules(doc, target_month):
+    try:
+        sheet = doc.worksheet(target_month)
+    except Exception:
+        return []
+
+    records = sheet.get_all_records()
+    formatted_records = []
+    for idx, raw_row in enumerate(records, start=2):
+        row = {str(k).strip(): v for k, v in raw_row.items()}
+        dec_birth = decrypt_pii(row.get("생년월일", ""))
+        dec_phone = decrypt_pii(row.get("연락처", ""))
+        dec_email = decrypt_pii(row.get("이메일", ""))
+        note_val = str(row.get("비고", "")).strip()
+        confirm_type = "add" if "[추가확인필요]" in note_val else ("edit" if "[수정확인필요]" in note_val else "")
+
+        formatted_records.append({
+            "row_index": idx,
+            "업체명": str(row.get("업체명", "")).strip(),
+            "이름": str(row.get("이름", "")).strip(),
+            "성별": str(row.get("성별", "")).strip(),
+            "생년월일": format_birthdate(dec_birth),
+            "이메일": dec_email,
+            "연락처": format_phone(dec_phone),
+            "점검일자": str(row.get("점검일자", "")).strip(),
+            "점검시간": str(row.get("점검시간", "")).strip(),
+            "상태": str(row.get("상태", "")).strip(),
+            "비고": note_val,
+            "confirm_type": confirm_type
+        })
+    return formatted_records
+
+
+def _fetch_admin_companies(doc):
+    company_sheet = get_google_sheet("업체", doc=doc)
+    records = company_sheet.get_all_records()
+    companies = []
+    for idx, raw_row in enumerate(records, start=2):
+        row = {str(k).strip(): v for k, v in raw_row.items()}
+        raw_pin = str(row.get("PIN", row.get("비밀번호", ""))).strip()
+        companies.append({
+            "row_index": idx,
+            "업체명": str(row.get("업체명", "")).strip(),
+            "PIN": decrypt_pii(raw_pin),
+            "점검시각": str(row.get("점검시각", "")).strip(),
+            "비고": str(row.get("비고", "")).strip()
+        })
+    return companies
 
 
 def mask_phone(phone_str):
@@ -247,13 +343,13 @@ def check_schedule():
 
     data = request.get_json(silent=True) or {}
     pin = str(data.get("pin", "")).strip()
-    target_month = str(data.get("target_month", "")).strip()
 
     if not pin:
         return jsonify({"status": "error", "message": "PIN 번호를 입력해주세요."})
 
     try:
-        company_sheet = get_google_sheet("업체")
+        doc = get_spreadsheet_doc()
+        company_sheet = get_google_sheet("업체", doc=doc)
         raw_records = company_sheet.get_all_records()
 
         matched_company = None
@@ -286,7 +382,6 @@ def check_schedule():
 
         clear_login_failures(client_ip)
 
-        # 관리자 로그인 성공 시 (업체 세션 건드리지 않음)
         if matched_company.lower() in ("관리자", "admin"):
             session["admin_logged_in"] = True
             new_csrf = get_csrf_token()
@@ -297,55 +392,32 @@ def check_schedule():
                 "csrf_token": new_csrf
             })
 
-        if target_month not in VALID_MONTH_SHEETS:
-            return jsonify({"status": "error", "message": "올바른 조회 대상 월을 선택해주세요."})
+        current_month, next_month = get_target_months()
+        curr_schedules = _fetch_company_month_schedules(doc, current_month, matched_company)
+        next_schedules = _fetch_company_month_schedules(doc, next_month, matched_company)
 
-        # 일반 업체 로그인 성공 시 (관리자 세션 건드리지 않음)
+        if not curr_schedules and not next_schedules:
+            return jsonify({"status": "error", "message": "등록된 점검 일정이 없습니다."})
+
         session["company_name"] = matched_company
-        session["target_month"] = target_month
         new_csrf = get_csrf_token()
         session.modified = True
-
-        schedule_sheet = get_google_sheet(target_month)
-        schedule_records = schedule_sheet.get_all_records()
-
-        company_schedules = []
-        for idx, raw_row in enumerate(schedule_records, start=2):
-            row = {str(k).strip(): v for k, v in raw_row.items()}
-            if str(row.get("업체명", "")).strip() == matched_company:
-                dec_phone = decrypt_pii(row.get("연락처", ""))
-                dec_birth = decrypt_pii(row.get("생년월일", ""))
-                dec_email = decrypt_pii(row.get("이메일", ""))
-
-                company_schedules.append({
-                    "row_index": idx,
-                    "업체명": matched_company,
-                    "이름": str(row.get("이름", "")).strip(),
-                    "성별": str(row.get("성별", "")).strip(),
-                    "연락처": mask_phone(dec_phone),
-                    "raw_phone": dec_phone,
-                    "생년월일": format_birthdate(dec_birth),
-                    "raw_birth": dec_birth,
-                    "이메일": dec_email,
-                    "raw_email": dec_email,
-                    "점검일자": str(row.get("점검일자", "")).strip(),
-                    "점검시간": str(row.get("점검시간", "")).strip(),
-                    "상태": str(row.get("상태", "")).strip(),
-                    "비고": str(row.get("비고", "")).strip()
-                })
 
         return jsonify({
             "status": "success",
             "company_name": matched_company,
-            "selected_month": target_month,
             "fixed_time": fixed_time,
-            "engineers": company_schedules,
+            "current_month": current_month,
+            "next_month": next_month,
+            "schedules_by_month": {
+                current_month: curr_schedules,
+                next_month: next_schedules
+            },
             "csrf_token": new_csrf
         })
 
     except Exception as e:
         return safe_error_response("check_schedule", e, "일정 조회 중 서버 오류가 발생했습니다.")
-
 
 @app.route("/keep-alive", methods=["POST"])
 def keep_alive():
@@ -583,6 +655,23 @@ def admin_page():
     next_m = f"{(now + relativedelta(months=1)).month}월"
     return render_template("admin.html", current_month=current_m, next_month=next_m)
 
+@app.route("/admin/init-data", methods=["GET"])
+def admin_init_data():
+    try:
+        current_month, next_month = get_target_months()
+        doc = get_spreadsheet_doc()
+        return jsonify({
+            "status": "success",
+            "current_month": current_month,
+            "next_month": next_month,
+            "schedules_by_month": {
+                current_month: _fetch_admin_month_schedules(doc, current_month),
+                next_month: _fetch_admin_month_schedules(doc, next_month)
+            },
+            "companies": _fetch_admin_companies(doc)
+        })
+    except Exception as e:
+        return safe_error_response("admin_init_data", e, "초기 데이터를 불러오는 중 오류가 발생했습니다.")
 
 @app.route("/admin/get-schedules", methods=["POST"])
 def admin_get_schedules():
