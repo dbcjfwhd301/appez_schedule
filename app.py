@@ -697,7 +697,7 @@ def admin_get_schedules():
             dec_email = decrypt_pii(row.get("이메일", ""))
             note_val = str(row.get("비고", "")).strip()
             if "[추가확인필요]" in note_val or ("신규 엔지니어(" in note_val and "[추가확인완료]" not in note_val):
-            confirm_type = "add"
+                confirm_type = "add"
             elif "[수정확인필요]" in note_val or ("정보 수정됨" in note_val and "[수정확인완료]" not in note_val):
                 confirm_type = "edit"
             else:
