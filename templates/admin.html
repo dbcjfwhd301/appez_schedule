@@ -70,7 +70,7 @@
 
         /* 모달 스타일 */
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.7); z-index: 3000; justify-content: center; align-items: center; }
-        .modal-content { background: #161b22; padding: 25px; border-radius: 12px; width: 400px; max-width: 90%; border: 1px solid #30363d; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+        .modal-content { background: #161b22; padding: 25px; border-radius: 12px; width: 400px; max-width: 90%; border: 1px solid #30363d; box-shadow: 0 8px 24px rgba(0,0,0,0.5); box-sizing: border-box; }
         .modal-content h3 { margin-top: 0; color: #fff; text-align: center; }
         
         .modal-btn-group { display: flex; gap: 10px; margin-top: 20px; }
@@ -83,6 +83,31 @@
         .loading-text { color: #fff; font-size: 15px; font-weight: bold; letter-spacing: 0.5px; }
 
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* 테이블 가로 스크롤 래퍼 및 모바일 반응형 */
+        .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .table-wrap table { min-width: 960px; }
+        .table-wrap th, .table-wrap td { white-space: nowrap; }
+
+        @media (max-width: 768px) {
+            body { padding: 10px; }
+            .container { padding: 15px 12px; border-radius: 10px; }
+            h2 { font-size: 18px; width: 100%; }
+
+            .session-topbar { padding: 7px 10px; gap: 8px; }
+            .session-timer { font-size: 12px; }
+
+            .dashboard-header { flex-direction: column; align-items: stretch; gap: 10px; }
+            .month-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+            .month-tab { padding: 9px 6px; font-size: 12px; text-align: center; }
+
+            .filter-bar { flex-direction: column; align-items: stretch; padding: 10px; gap: 8px; }
+            .filter-bar > div { justify-content: space-between; width: 100%; }
+            .filter-bar input[type="date"] { flex: 1; min-width: 0; }
+
+            .modal-content { padding: 18px 16px; width: 94%; max-width: 94%; }
+            .form-group input, .form-group select { max-width: 100%; min-width: 0; }
+        }
     </style>
 </head>
 <body>
@@ -144,14 +169,16 @@
                         <p style="font-size: 13px; font-weight: bold; color: #c9d1d9; margin: 0;">💡 등록 대기 미리보기 (<span id="previewCountBadge" style="color:#ff7f00;">0</span>건) - 내용 수정 후 일괄 등록하세요</p>
                         <button type="button" class="btn-reset-filter" onclick="closeBatchPreview()">미리보기 닫기</button>
                     </div>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>업체명</th><th>이름</th><th>점검일자</th><th>점검시간</th><th>작업</th>
-                            </tr>
-                        </thead>
-                        <tbody id="batchTableBody"></tbody>
-                    </table>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>업체명</th><th>이름</th><th>점검일자</th><th>점검시간</th><th>작업</th>
+                                </tr>
+                            </thead>
+                            <tbody id="batchTableBody"></tbody>
+                        </table>
+                    </div>
                     <button type="button" class="btn" style="background: #28a745; margin-top: 12px; width: auto; padding: 9px 22px;" onclick="saveBatchToSheet(false)">선택한 월 시트에 일괄 등록하기</button>
                 </div>
             </div>
@@ -169,15 +196,17 @@
                 </div>
             </div>
 
-            <table>
-                <thead>
-                    <tr>
-                        <th style="width: 36px;"><input type="checkbox" id="selectAllSchedules" onchange="toggleAllSchedules(this)" title="전체 선택/해제"></th>
-                        <th>업체명</th><th>성함</th><th>성별</th><th>생년월일</th><th>이메일</th><th>연락처</th><th>점검일자</th><th>점검시간</th><th>상태</th><th>비고</th><th>관리 조치</th>
-                    </tr>
-                </thead>
-                <tbody id="scheduleTableBody"><tr><td colspan="12">데이터를 불러오는 중입니다...</td></tr></tbody>
-            </table>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 36px;"><input type="checkbox" id="selectAllSchedules" onchange="toggleAllSchedules(this)" title="전체 선택/해제"></th>
+                            <th>업체명</th><th>성함</th><th>성별</th><th>생년월일</th><th>이메일</th><th>연락처</th><th>점검일자</th><th>점검시간</th><th>상태</th><th>비고</th><th>관리 조치</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scheduleTableBody"><tr><td colspan="12">데이터를 불러오는 중입니다...</td></tr></tbody>
+                </table>
+            </div>
         </div>
 
         <!-- [B] 업체 관리 섹션 -->
@@ -189,14 +218,16 @@
                     <button type="button" class="btn" style="width:auto; padding:7px 15px; background:#30363d; color:#c9d1d9;" onclick="loadCompanyData()">🔄 새로고침</button>
                 </div>
             </div>
-            <table>
-                <thead>
-                    <tr>
-                        <th>업체명</th><th>사용자 접속 PIN</th><th>고정 점검시각</th><th>비고</th><th>관리 조치</th>
-                    </tr>
-                </thead>
-                <tbody id="companyTableBody"><tr><td colspan="5">업체 정보를 불러오는 중입니다...</td></tr></tbody>
-            </table>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>업체명</th><th>사용자 접속 PIN</th><th>고정 점검시각</th><th>비고</th><th>관리 조치</th>
+                        </tr>
+                    </thead>
+                    <tbody id="companyTableBody"><tr><td colspan="5">업체 정보를 불러오는 중입니다...</td></tr></tbody>
+                </table>
+            </div>
         </div>
     </div>
 

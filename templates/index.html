@@ -92,6 +92,47 @@
         #globalLoading { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.75); z-index: 9999; justify-content: center; align-items: center; flex-direction: column; }
         .spinner-circle { width: 46px; height: 46px; border: 5px solid #30363d; border-top: 5px solid #ff7f00; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 12px; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .modal-content { box-sizing: border-box; }
+        .eng-info-item { display: inline-block; }
+        .eng-info-item + .eng-info-item::before { content: " / "; color: #484f58; margin: 0 4px; }
+
+        @media (max-width: 640px) {
+            body { padding: 10px; }
+            .container { padding: 16px 14px; border-radius: 10px; }
+            h2 { font-size: 18px; padding-bottom: 10px; }
+
+            .session-topbar { padding: 7px 10px; gap: 8px; }
+            .session-timer { font-size: 12px; }
+            .session-timer span { font-size: 13px; }
+            .btn-logout { padding: 5px 10px; font-size: 11px; }
+
+            .login-box { margin: 16px auto; }
+            .company-banner { padding: 12px; }
+            .company-title { font-size: 16px; }
+            .company-sub { font-size: 12px; line-height: 1.4; }
+
+            .top-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+            .btn-sub { width: 100%; padding: 9px 8px; font-size: 12px; text-align: center; }
+
+            .eng-card { padding: 13px 12px; }
+            .eng-name { font-size: 15px; }
+            .eng-schedule-tag { display: block; font-size: 12px; padding: 6px 9px; }
+
+            .eng-info-item { display: block; font-size: 12px; line-height: 1.55; word-break: break-all; }
+            .eng-info-item + .eng-info-item::before { content: none; }
+
+            .eng-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+            .btn-confirm-eng, .btn-resched-eng, .btn-small {
+                width: 100%;
+                min-width: 0;
+                padding: 9px 6px;
+                font-size: 12px;
+            }
+
+            .modal-content { padding: 18px 16px; width: 94%; max-width: 94%; }
+            .form-group input, .form-group select { max-width: 100%; min-width: 0; font-size: 14px; }
+        }
     </style>
 </head>
 <body>
@@ -518,11 +559,11 @@
                 const birthVal = (eng.생년월일 || '').trim();
                 const emailVal = (eng.이메일 || '').trim();
                 let infoParts = [];
-                if (phoneVal) infoParts.push(`연락처: <b>${escapeHtml(phoneVal)}</b>`);
-                if (birthVal) infoParts.push(`생년월일: <b>${escapeHtml(birthVal)}</b>`);
-                if (emailVal) infoParts.push(`이메일: <b>${escapeHtml(emailVal)}</b>`);
+                if (phoneVal) infoParts.push(`<span class="eng-info-item">연락처: <b>${escapeHtml(phoneVal)}</b></span>`);
+                if (birthVal) infoParts.push(`<span class="eng-info-item">생년월일: <b>${escapeHtml(birthVal)}</b></span>`);
+                if (emailVal) infoParts.push(`<span class="eng-info-item">이메일: <b>${escapeHtml(emailVal)}</b></span>`);
                 const infoHtml = infoParts.length > 0
-                    ? `<div class="eng-info">${infoParts.join(' &nbsp;/&nbsp; ')}</div>`
+                    ? `<div class="eng-info">${infoParts.join('')}</div>`
                     : '';
 
                 html += `
@@ -610,8 +651,8 @@
             const time = document.getElementById('reschedTime').value;
             const reason = document.getElementById('reschedReason').value.trim();
 
-            if (!date || !time || !reason) {
-                alert("희망 일자, 희망 시간, 변경 사유를 모두 입력해주세요.");
+            if (!date || !time) {
+                alert("희망 일자, 희망 시간을 입력해주세요.");
                 return;
             }
 
