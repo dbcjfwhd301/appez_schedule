@@ -8,7 +8,7 @@
     <style>
         :root { color-scheme: dark; }
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0d1117; color: #f8f9fa; margin: 0; padding: 20px; }
-        .container { max-width: 1200px; margin: 0 auto; background: #161b22; padding: 25px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); border: 1px solid #30363d; }
+        .container { max-width: 1120px; margin: 0 auto; background: #161b22; padding: 25px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); border: 1px solid #30363d; }
         h2 { margin-top: 0; color: #fff; border-bottom: 2px solid #30363d; padding-bottom: 10px; }
 
         /* 다크 배경에서 캘린더/시계 등 브라우저 기본 아이콘이 잘 보이도록 설정 */
@@ -86,6 +86,27 @@
         .btn-edit:last-child { margin-bottom: 0; }
         .btn-edit:hover { background: #ff7f00; border-color: #ff7f00; }
 
+        /* 테이블 하단 비고 로그 모아보기 버튼 영역 */
+        .table-bottom-actions { display: flex; justify-content: flex-end; align-items: center; margin-top: 14px; }
+        .btn-notes-log {
+            background: #21262d;
+            color: #f8f9fa;
+            border: 1px solid #4a535c;
+            padding: 9px 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-notes-log:hover {
+            background: #ff7f00;
+            border-color: #ff7f00;
+            color: #fff;
+        }
+        .btn-notes-log span { color: #ff9800; }
+        .btn-notes-log:hover span { color: #fff; }
+
         /* 모달 스타일 */
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.7); z-index: 3000; justify-content: center; align-items: center; }
         .modal-content { background: #161b22; padding: 25px; border-radius: 12px; width: 420px; max-width: 92%; border: 1px solid #30363d; box-shadow: 0 8px 24px rgba(0,0,0,0.5); box-sizing: border-box; }
@@ -99,6 +120,51 @@
         .pii-label { color: #8b949e; font-weight: bold; white-space: nowrap; }
         .pii-val { color: #f8f9fa; font-weight: bold; text-align: right; word-break: break-all; }
         .pii-notice { font-size: 12px; color: #ff9800; margin: 12px 0 0 0; line-height: 1.45; }
+
+        /* 비고 로그 모아보기 리스트 스타일 */
+        .notes-log-list {
+            max-height: 55vh;
+            overflow-y: auto;
+            padding-right: 4px;
+            text-align: left;
+        }
+        .note-log-item {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 10px;
+        }
+        .note-log-item:last-child { margin-bottom: 0; }
+        .note-log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding-bottom: 8px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid #21262d;
+            font-size: 12px;
+        }
+        .note-log-company { color: #ff9800; font-weight: bold; font-size: 13px; }
+        .note-log-meta { color: #8b949e; }
+        .note-log-body {
+            color: #e6edf3;
+            font-size: 13px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .notes-empty-msg {
+            text-align: center;
+            color: #8b949e;
+            padding: 32px 12px;
+            background: #0d1117;
+            border: 1px dashed #30363d;
+            border-radius: 8px;
+            font-size: 13px;
+        }
         
         .modal-btn-group { display: flex; gap: 10px; margin-top: 18px; }
         .modal-btn-group .btn-cancel { background: #30363d; color: #c9d1d9; }
@@ -113,7 +179,7 @@
 
         /* 테이블 가로 스크롤 래퍼 및 모바일 반응형 */
         .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-        .table-wrap table { min-width: 720px; }
+        .table-wrap table { min-width: 620px; }
         .table-wrap th, .table-wrap td { white-space: nowrap; }
 
         @media (max-width: 768px) {
@@ -131,6 +197,9 @@
             .filter-bar { flex-direction: column; align-items: stretch; padding: 10px; gap: 8px; }
             .filter-bar > div { justify-content: space-between; width: 100%; }
             .filter-bar input[type="date"] { flex: 1; min-width: 0; }
+
+            .table-bottom-actions { justify-content: stretch; }
+            .btn-notes-log { width: 100%; text-align: center; }
 
             .modal-content { padding: 18px 16px; width: 94%; max-width: 94%; }
             .form-group input, .form-group select { max-width: 100%; min-width: 0; }
@@ -233,12 +302,18 @@
                             <th>점검일자</th>
                             <th>점검시간</th>
                             <th>상태</th>
-                            <th>비고</th>
                             <th style="width: 125px;">관리 조치</th>
                         </tr>
                     </thead>
-                    <tbody id="scheduleTableBody"><tr><td colspan="8">데이터를 불러오는 중입니다...</td></tr></tbody>
+                    <tbody id="scheduleTableBody"><tr><td colspan="7">데이터를 불러오는 중입니다...</td></tr></tbody>
                 </table>
+            </div>
+
+            <!-- 표 하단 비고 로그 모아보기 버튼 -->
+            <div class="table-bottom-actions">
+                <button type="button" id="btnOpenNotesLog" class="btn-notes-log" onclick="openNotesLogModal()">
+                    📋 비고 / 변경 로그 모아보기 (<span id="notesLogCountBadge">0</span>건)
+                </button>
             </div>
         </div>
 
@@ -260,6 +335,20 @@
                     </thead>
                     <tbody id="companyTableBody"><tr><td colspan="5">업체 정보를 불러오는 중입니다...</td></tr></tbody>
                 </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달: 비고 / 변경 로그 모아보기 -->
+    <div id="adminNotesLogModal" class="modal-overlay">
+        <div class="modal-content" style="width: 560px; max-width: 94%;">
+            <h3>📋 비고 / 변경 로그 (<span id="notesModalMonthLabel" style="color:#ff7f00;"></span>)</h3>
+            <div class="form-group" style="margin-bottom: 12px;">
+                <input type="text" id="notesLogSearchInput" placeholder="업체명, 성함, 비고 내용으로 검색..." oninput="renderNotesLogList()">
+            </div>
+            <div id="notesLogListContainer" class="notes-log-list"></div>
+            <div class="modal-btn-group">
+                <button type="button" class="btn btn-cancel" onclick="closeNotesLogModal()">닫기</button>
             </div>
         </div>
     </div>
@@ -546,7 +635,8 @@
 
         async function loadMonthSchedules(month) {
             document.getElementById('currentSelectedMonth').innerText = month;
-            document.getElementById('scheduleTableBody').innerHTML = `<tr><td colspan="8">조회 중...</td></tr>`;
+            document.getElementById('scheduleTableBody').innerHTML = `<tr><td colspan="7">조회 중...</td></tr>`;
+            document.getElementById('notesLogCountBadge').innerText = '0';
             resetSelectionUI();
 
             showLoading(`[${month}] 일정 데이터를 불러오는 중입니다...`);
@@ -562,7 +652,7 @@
                     rawSchedules = data.schedules;
                     filterAndRenderSchedules();
                 } else {
-                    document.getElementById('scheduleTableBody').innerHTML = `<tr><td colspan="8" style="color:#f85149;">${escapeHtml(data.message)}</td></tr>`;
+                    document.getElementById('scheduleTableBody').innerHTML = `<tr><td colspan="7" style="color:#f85149;">${escapeHtml(data.message)}</td></tr>`;
                 }
             } catch (e) {
                 alert("통신 오류 발생");
@@ -651,8 +741,7 @@
             }
         }
 
-        function filterAndRenderSchedules() {
-            resetSelectionUI();
+        function getFilteredSchedulesForCurrentView() {
             const filterVal = document.getElementById('filterDate').value; 
             const targetMonthNum = parseInt(String(selectedMonth).replace(/[^0-9]/g, ''), 10);
 
@@ -664,6 +753,16 @@
             if (filterVal) {
                 processed = processed.filter(i => i.점검일자 && i.점검일자.includes(filterVal));
             }
+            return processed;
+        }
+
+        function filterAndRenderSchedules() {
+            resetSelectionUI();
+            const processed = getFilteredSchedulesForCurrentView();
+
+            // 현재 조회 조건 내 비고 건수 배지 업데이트
+            const notesCount = processed.filter(i => String(i.비고 || '').trim() !== '').length;
+            document.getElementById('notesLogCountBadge').innerText = notesCount;
             
             const getConfirmType = (item) => {
                 if (item.confirm_type) return item.confirm_type;
@@ -712,7 +811,7 @@
             });
 
             const tbody = document.getElementById('scheduleTableBody');
-            if (processed.length === 0) { tbody.innerHTML = `<tr><td colspan="8">일정이 없습니다.</td></tr>`; return; }
+            if (processed.length === 0) { tbody.innerHTML = `<tr><td colspan="7">일정이 없습니다.</td></tr>`; return; }
 
             let html = '';
             processed.forEach(item => {
@@ -742,11 +841,72 @@
                     <td>${escapeHtml(item.점검일자)}</td>
                     <td>${escapeHtml(item.점검시간)}</td>
                     <td>${statusBadge}</td>
-                    <td style="text-align:left;">${escapeHtml(item.비고)}</td>
                     <td>${actionBtns}</td>
                 </tr>`;
             });
             tbody.innerHTML = html;
+        }
+
+        function openNotesLogModal() {
+            const filterVal = document.getElementById('filterDate').value;
+            document.getElementById('notesModalMonthLabel').innerText = filterVal
+                ? `${selectedMonth} · ${filterVal}`
+                : selectedMonth;
+            document.getElementById('notesLogSearchInput').value = '';
+            renderNotesLogList();
+            document.getElementById('adminNotesLogModal').style.display = 'flex';
+        }
+
+        function closeNotesLogModal() {
+            document.getElementById('adminNotesLogModal').style.display = 'none';
+        }
+
+        function renderNotesLogList() {
+            const container = document.getElementById('notesLogListContainer');
+            const keyword = (document.getElementById('notesLogSearchInput').value || '').trim().toLowerCase();
+
+            let itemsWithNotes = getFilteredSchedulesForCurrentView().filter(item => String(item.비고 || '').trim() !== '');
+
+            if (keyword) {
+                itemsWithNotes = itemsWithNotes.filter(item =>
+                    String(item.업체명 || '').toLowerCase().includes(keyword) ||
+                    String(item.이름 || '').toLowerCase().includes(keyword) ||
+                    String(item.비고 || '').toLowerCase().includes(keyword) ||
+                    String(item.상태 || '').toLowerCase().includes(keyword)
+                );
+            }
+
+            itemsWithNotes.sort((a, b) => {
+                if ((a.점검일자 || '') !== (b.점검일자 || '')) return (a.점검일자 || '').localeCompare(b.점검일자 || '');
+                if ((a.점검시간 || '') !== (b.점검시간 || '')) return (a.점검시간 || '').localeCompare(b.점검시간 || '');
+                if ((a.업체명 || '') !== (b.업체명 || '')) return (a.업체명 || '').localeCompare(b.업체명 || '');
+                return (Number(a.row_index) || 0) - (Number(b.row_index) || 0);
+            });
+
+            if (itemsWithNotes.length === 0) {
+                container.innerHTML = `<div class="notes-empty-msg">표시할 비고 내역이 없습니다.</div>`;
+                return;
+            }
+
+            let html = '';
+            itemsWithNotes.forEach(item => {
+                const dtText = `${item.점검일자 || '-'} ${item.점검시간 || ''}`.trim();
+                html += `
+                    <div class="note-log-item">
+                        <div class="note-log-header">
+                            <div>
+                                <span class="note-log-company">${escapeHtml(item.업체명)}</span>
+                                <span class="note-log-meta"> · ${escapeHtml(item.이름)}</span>
+                            </div>
+                            <div class="note-log-meta">
+                                ${escapeHtml(dtText)} | <b>${escapeHtml(item.상태 || '-')}</b>
+                            </div>
+                        </div>
+                        <div class="note-log-body">${escapeHtml(item.비고)}</div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
         }
 
         function openPiiDetailModal(rowIndex) {
@@ -790,7 +950,6 @@
                 return;
             }
 
-            // 클라이언트 측 관리자 PIN 대조 (평문으로 로드된 경우 즉시 차단)
             const adminComp = rawCompanies.find(c => c.업체명 === '관리자' || String(c.업체명).toLowerCase() === 'admin');
             const storedPin = adminComp ? String(adminComp.PIN || '').trim() : '';
             const isPlainPin = storedPin && !/^\*+$/.test(storedPin) && !storedPin.startsWith('pbkdf2:') && !storedPin.startsWith('scrypt:') && storedPin.length < 32;
