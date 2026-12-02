@@ -8,7 +8,7 @@
     <style>
         :root { color-scheme: dark; }
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0d1117; color: #f8f9fa; margin: 0; padding: 20px; }
-        .container { max-width: 1320px; margin: 0 auto; background: #161b22; padding: 25px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); border: 1px solid #30363d; }
+        .container { max-width: 1200px; margin: 0 auto; background: #161b22; padding: 25px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); border: 1px solid #30363d; }
         h2 { margin-top: 0; color: #fff; border-bottom: 2px solid #30363d; padding-bottom: 10px; }
 
         /* 다크 배경에서 캘린더/시계 등 브라우저 기본 아이콘이 잘 보이도록 설정 */
@@ -54,26 +54,52 @@
         .paste-box { width: 100%; height: 90px; background: #0d1117; color: #fff; border: 1px dashed #4a535c; border-radius: 5px; padding: 8px 10px; font-size: 12px; font-family: inherit; resize: vertical; box-sizing: border-box; }
 
         table { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: 13px; color: #fff; }
-        th, td { border: 1px solid #30363d; padding: 12px 10px; text-align: center; }
+        th, td { border: 1px solid #30363d; padding: 11px 10px; text-align: center; }
         th { background-color: #0d1117; color: #c9d1d9; font-weight: bold; }
         input[type="checkbox"] { width: 15px; height: 15px; accent-color: #ff7f00; cursor: pointer; }
         
         .status-req { background-color: #4a3a16; color: #ffca28; font-weight: bold; padding: 4px 8px; border-radius: 4px; display: inline-block; }
         .status-done { background-color: #1a3a22; color: #4caf50; font-weight: bold; padding: 4px 8px; border-radius: 4px; display: inline-block; }
-        .status-new-add { background-color: #4a2511; color: #ff9800; border: 1px solid #ff7f00; font-weight: bold; padding: 4px 8px; border-radius: 4px; display: inline-block; margin-bottom: 4px; }
+        .btn-new-add-modal {
+            background-color: #4a2511;
+            color: #ff9800;
+            border: 1px solid #ff7f00;
+            font-weight: bold;
+            padding: 5px 10px;
+            border-radius: 5px;
+            display: inline-block;
+            margin-bottom: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: 0.2s;
+        }
+        .btn-new-add-modal:hover {
+            background-color: #ff7f00;
+            color: #fff;
+        }
         tr.row-new-add { background-color: rgba(255, 127, 0, 0.12); }
         
         .btn-approve { background: #28a745; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; }
+        .btn-approve:hover { background: #218838; }
         .btn-reject { background: #dc3545; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; margin-left: 5px; }
         .btn-edit { background: #30363d; color: #fff; border: 1px solid #4a535c; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; margin-bottom: 4px; display: block; width: 100%; box-sizing: border-box; transition: 0.2s; }
         .btn-edit:hover { background: #ff7f00; border-color: #ff7f00; }
 
         /* 모달 스타일 */
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.7); z-index: 3000; justify-content: center; align-items: center; }
-        .modal-content { background: #161b22; padding: 25px; border-radius: 12px; width: 400px; max-width: 90%; border: 1px solid #30363d; box-shadow: 0 8px 24px rgba(0,0,0,0.5); box-sizing: border-box; }
+        .modal-content { background: #161b22; padding: 25px; border-radius: 12px; width: 420px; max-width: 92%; border: 1px solid #30363d; box-shadow: 0 8px 24px rgba(0,0,0,0.5); box-sizing: border-box; }
         .modal-content h3 { margin-top: 0; color: #fff; text-align: center; }
+
+        /* 추가/수정 인원 개인정보 확인 팝업 박스 */
+        .pii-detail-box { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 14px 16px; margin-top: 12px; }
+        .pii-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 8px 0; border-bottom: 1px solid #21262d; font-size: 13px; }
+        .pii-row:last-child { border-bottom: none; padding-bottom: 0; }
+        .pii-row:first-child { padding-top: 0; }
+        .pii-label { color: #8b949e; font-weight: bold; white-space: nowrap; }
+        .pii-val { color: #f8f9fa; font-weight: bold; text-align: right; word-break: break-all; }
+        .pii-notice { font-size: 12px; color: #ff9800; margin: 12px 0 0 0; line-height: 1.45; }
         
-        .modal-btn-group { display: flex; gap: 10px; margin-top: 20px; }
+        .modal-btn-group { display: flex; gap: 10px; margin-top: 18px; }
         .modal-btn-group .btn-cancel { background: #30363d; color: #c9d1d9; }
         .modal-btn-group .btn-cancel:hover { background: #4a535c; }
         
@@ -86,7 +112,7 @@
 
         /* 테이블 가로 스크롤 래퍼 및 모바일 반응형 */
         .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-        .table-wrap table { min-width: 960px; }
+        .table-wrap table { min-width: 720px; }
         .table-wrap th, .table-wrap td { white-space: nowrap; }
 
         @media (max-width: 768px) {
@@ -201,10 +227,16 @@
                     <thead>
                         <tr>
                             <th style="width: 36px;"><input type="checkbox" id="selectAllSchedules" onchange="toggleAllSchedules(this)" title="전체 선택/해제"></th>
-                            <th>업체명</th><th>성함</th><th>성별</th><th>생년월일</th><th>이메일</th><th>연락처</th><th>점검일자</th><th>점검시간</th><th>상태</th><th>비고</th><th>관리 조치</th>
+                            <th>업체명</th>
+                            <th>성함</th>
+                            <th>점검일자</th>
+                            <th>점검시간</th>
+                            <th>상태</th>
+                            <th>비고</th>
+                            <th style="width: 125px;">관리 조치</th>
                         </tr>
                     </thead>
-                    <tbody id="scheduleTableBody"><tr><td colspan="12">데이터를 불러오는 중입니다...</td></tr></tbody>
+                    <tbody id="scheduleTableBody"><tr><td colspan="8">데이터를 불러오는 중입니다...</td></tr></tbody>
                 </table>
             </div>
         </div>
@@ -227,6 +259,29 @@
                     </thead>
                     <tbody id="companyTableBody"><tr><td colspan="5">업체 정보를 불러오는 중입니다...</td></tr></tbody>
                 </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달: 추가/수정 엔지니어 상세 정보 확인 -->
+    <div id="adminPiiDetailModal" class="modal-overlay">
+        <div class="modal-content">
+            <h3 id="piiModalTitle">🆕 추가 인원 상세 정보</h3>
+            <input type="hidden" id="piiRowIndex">
+            <div class="pii-detail-box">
+                <div class="pii-row"><span class="pii-label">업체명</span><span class="pii-val" id="piiCompany"></span></div>
+                <div class="pii-row"><span class="pii-label">성함</span><span class="pii-val" id="piiName"></span></div>
+                <div class="pii-row"><span class="pii-label">점검일시</span><span class="pii-val" id="piiDateTime"></span></div>
+                <div class="pii-row"><span class="pii-label">성별</span><span class="pii-val" id="piiGender"></span></div>
+                <div class="pii-row"><span class="pii-label">생년월일</span><span class="pii-val" id="piiBirth"></span></div>
+                <div class="pii-row"><span class="pii-label">이메일</span><span class="pii-val" id="piiEmail"></span></div>
+                <div class="pii-row"><span class="pii-label">연락처</span><span class="pii-val" id="piiPhone"></span></div>
+                <div class="pii-row"><span class="pii-label">비고</span><span class="pii-val" id="piiNote"></span></div>
+            </div>
+            <p class="pii-notice">※ 내용 확인 완료 처리 시 보안을 위해 성별·생년월일·이메일·연락처는 즉시 파기되며, 목록에서 해당 업체 바로 아래로 정렬됩니다.</p>
+            <div class="modal-btn-group">
+                <button type="button" class="btn btn-cancel" onclick="document.getElementById('adminPiiDetailModal').style.display='none'">닫기</button>
+                <button type="button" class="btn" style="background: #28a745;" onclick="confirmFromPiiModal()">✅ 내용 확인 완료</button>
             </div>
         </div>
     </div>
@@ -486,7 +541,7 @@
 
         async function loadMonthSchedules(month) {
             document.getElementById('currentSelectedMonth').innerText = month;
-            document.getElementById('scheduleTableBody').innerHTML = `<tr><td colspan="12">조회 중...</td></tr>`;
+            document.getElementById('scheduleTableBody').innerHTML = `<tr><td colspan="8">조회 중...</td></tr>`;
             resetSelectionUI();
 
             showLoading(`[${month}] 일정 데이터를 불러오는 중입니다...`);
@@ -502,7 +557,7 @@
                     rawSchedules = data.schedules;
                     filterAndRenderSchedules();
                 } else {
-                    document.getElementById('scheduleTableBody').innerHTML = `<tr><td colspan="12" style="color:#f85149;">${escapeHtml(data.message)}</td></tr>`;
+                    document.getElementById('scheduleTableBody').innerHTML = `<tr><td colspan="8" style="color:#f85149;">${escapeHtml(data.message)}</td></tr>`;
                 }
             } catch (e) {
                 alert("통신 오류 발생");
@@ -613,7 +668,21 @@
                 return '';
             };
 
-            // 정렬 우선순위: 1) 인원추가/정보수정 확인필요 -> 2) 일정변경요청 -> 3) 점검일자·시간 순
+            // 동일 (점검일자, 점검시간, 업체명) 그룹의 최초 row_index 계산
+            // -> 내용 확인 완료 후에도 동일 일시 내에서 같은 업체 바로 아래에 묶여서 정렬됨
+            const companyGroupAnchor = {};
+            processed.forEach(item => {
+                const key = `${item.점검일자 || ''}||${item.점검시간 || ''}||${item.업체명 || ''}`;
+                const rIdx = Number(item.row_index) || 0;
+                if (!(key in companyGroupAnchor) || rIdx < companyGroupAnchor[key]) {
+                    companyGroupAnchor[key] = rIdx;
+                }
+            });
+
+            // 정렬 우선순위:
+            // 1) 인원추가/정보수정 확인필요
+            // 2) 일정변경요청
+            // 3) 점검일자 -> 점검시간 -> 동일 업체 그룹 순서 -> 시트 등록 순(row_index)
             processed.sort((a, b) => {
                 const aConfirm = Boolean(getConfirmType(a));
                 const bConfirm = Boolean(getConfirmType(b));
@@ -626,11 +695,19 @@
                 if (!aIsReq && bIsReq) return 1;
 
                 if ((a.점검일자 || "") !== (b.점검일자 || "")) return (a.점검일자 || "").localeCompare(b.점검일자 || "");
-                return (a.점검시간 || "").localeCompare(b.점검시간 || "");
+                if ((a.점검시간 || "") !== (b.점검시간 || "")) return (a.점검시간 || "").localeCompare(b.점검시간 || "");
+
+                const keyA = `${a.점검일자 || ''}||${a.점검시간 || ''}||${a.업체명 || ''}`;
+                const keyB = `${b.점검일자 || ''}||${b.점검시간 || ''}||${b.업체명 || ''}`;
+                const anchorA = companyGroupAnchor[keyA] || 0;
+                const anchorB = companyGroupAnchor[keyB] || 0;
+                if (anchorA !== anchorB) return anchorA - anchorB;
+
+                return (Number(a.row_index) || 0) - (Number(b.row_index) || 0);
             });
 
             const tbody = document.getElementById('scheduleTableBody');
-            if (processed.length === 0) { tbody.innerHTML = `<tr><td colspan="12">일정이 없습니다.</td></tr>`; return; }
+            if (processed.length === 0) { tbody.innerHTML = `<tr><td colspan="8">일정이 없습니다.</td></tr>`; return; }
 
             let html = '';
             processed.forEach(item => {
@@ -643,9 +720,9 @@
                     : (item.상태.includes('완료') ? `<span class="status-done">${safeStatus}</span>` : safeStatus);
 
                 if (cType === 'add') {
-                    statusBadge = `<span class="status-new-add">🆕 인원추가 확인필요</span><br>${statusBadge}`;
+                    statusBadge = `<button type="button" class="btn-new-add-modal" onclick="openPiiDetailModal(${rowIdx})">🆕 인원추가 확인필요</button><br>${statusBadge}`;
                 } else if (cType === 'edit') {
-                    statusBadge = `<span class="status-new-add">✏️ 정보수정 확인필요</span><br>${statusBadge}`;
+                    statusBadge = `<button type="button" class="btn-new-add-modal" onclick="openPiiDetailModal(${rowIdx})">✏️ 정보수정 확인필요</button><br>${statusBadge}`;
                 }
                 
                 let actionBtns = `<button class="btn-edit" onclick="openAdminEditModal(${rowIdx})">✏️ 직접 수정</button>`;
@@ -660,10 +737,6 @@
                     <td><input type="checkbox" class="sched-checkbox" value="${rowIdx}" onchange="updateSelectedCount()"></td>
                     <td><b>${escapeHtml(item.업체명)}</b></td>
                     <td>${escapeHtml(item.이름)}</td>
-                    <td>${escapeHtml(item.성별 || '-')}</td>
-                    <td>${escapeHtml(item.생년월일 || '-')}</td>
-                    <td>${escapeHtml(item.이메일 || '-')}</td>
-                    <td>${escapeHtml(item.연락처 || '-')}</td>
                     <td>${escapeHtml(item.점검일자)}</td>
                     <td>${escapeHtml(item.점검시간)}</td>
                     <td>${statusBadge}</td>
@@ -672,6 +745,35 @@
                 </tr>`;
             });
             tbody.innerHTML = html;
+        }
+
+        function openPiiDetailModal(rowIndex) {
+            const item = rawSchedules.find(s => Number(s.row_index) === Number(rowIndex));
+            if (!item) return;
+
+            const note = item.비고 || '';
+            const cType = item.confirm_type || (note.includes('[수정확인필요]') ? 'edit' : 'add');
+
+            document.getElementById('piiModalTitle').innerText = (cType === 'edit')
+                ? '✏️ 수정 인원 상세 정보'
+                : '🆕 추가 인원 상세 정보';
+            document.getElementById('piiRowIndex').value = item.row_index;
+            document.getElementById('piiCompany').innerText = item.업체명 || '-';
+            document.getElementById('piiName').innerText = item.이름 || '-';
+            document.getElementById('piiDateTime').innerText = `${item.점검일자 || '-'} ${item.점검시간 || ''}`.trim();
+            document.getElementById('piiGender').innerText = item.성별 || '-';
+            document.getElementById('piiBirth').innerText = item.생년월일 || '-';
+            document.getElementById('piiEmail').innerText = item.이메일 || '-';
+            document.getElementById('piiPhone').innerText = item.연락처 || '-';
+            document.getElementById('piiNote').innerText = item.비고 || '-';
+
+            document.getElementById('adminPiiDetailModal').style.display = 'flex';
+        }
+
+        async function confirmFromPiiModal() {
+            const rowIndex = parseInt(document.getElementById('piiRowIndex').value, 10);
+            if (!rowIndex) return;
+            await confirmAddedEngineer(rowIndex);
         }
 
         async function confirmAddedEngineer(rowIndex) {
@@ -693,6 +795,7 @@
                 });
                 const data = await res.json();
                 if (data.status === 'success') {
+                    document.getElementById('adminPiiDetailModal').style.display = 'none';
                     alert("✅ " + data.message);
                     await loadMonthSchedules(selectedMonth);
                 } else {
