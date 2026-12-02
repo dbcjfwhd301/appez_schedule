@@ -246,7 +246,12 @@ def _fetch_admin_month_schedules(doc, target_month):
         dec_phone = decrypt_pii(row.get("연락처", ""))
         dec_email = decrypt_pii(row.get("이메일", ""))
         note_val = str(row.get("비고", "")).strip()
-        confirm_type = "add" if "[추가확인필요]" in note_val else ("edit" if "[수정확인필요]" in note_val else "")
+        if "[추가확인필요]" in note_val or ("신규 엔지니어(" in note_val and "[추가확인완료]" not in note_val):
+            confirm_type = "add"
+        elif "[수정확인필요]" in note_val or ("정보 수정됨" in note_val and "[수정확인완료]" not in note_val):
+            confirm_type = "edit"
+        else:
+            confirm_type = ""
 
         formatted_records.append({
             "row_index": idx,
@@ -537,8 +542,8 @@ def confirm_schedule():
             else:
                 new_status = "확인대기"
 
-            is_post_confirm = new_status in ("일정확인완료", "일정변경완료")
-            note_prefix = "[추가확인필요] " if is_post_confirm else ""
+            # 상태(확인대기/일정변경요청/완료)와 무관하게 개인정보 확인·파기를 위해 항상 플래그 부여
+            note_prefix = "[추가확인필요] "
 
             new_row = [""] * len(headers)
             if "업체명" in col_idx_map: new_row[col_idx_map["업체명"] - 1] = company_name
@@ -691,7 +696,12 @@ def admin_get_schedules():
             dec_phone = decrypt_pii(row.get("연락처", ""))
             dec_email = decrypt_pii(row.get("이메일", ""))
             note_val = str(row.get("비고", "")).strip()
-            confirm_type = "add" if "[추가확인필요]" in note_val else ("edit" if "[수정확인필요]" in note_val else "")
+            if "[추가확인필요]" in note_val or ("신규 엔지니어(" in note_val and "[추가확인완료]" not in note_val):
+            confirm_type = "add"
+            elif "[수정확인필요]" in note_val or ("정보 수정됨" in note_val and "[수정확인완료]" not in note_val):
+                confirm_type = "edit"
+            else:
+                confirm_type = ""
 
             formatted_records.append({
                 "row_index": idx,
@@ -747,6 +757,8 @@ def admin_confirm_added_engineer():
         if "비고" in col_idx_map:
             current_note = str(records[row_index - 2].get("비고", "")).strip()
             updated_note = current_note.replace("[추가확인필요]", "[추가확인완료]").replace("[수정확인필요]", "[수정확인완료]")
+            if "[추가확인완료]" not in updated_note and "[수정확인완료]" not in updated_note:
+                updated_note = f"[추가확인완료] {updated_note}".strip()
             sheet.update_cell(row_index, col_idx_map["비고"], updated_note)
 
         return jsonify({
