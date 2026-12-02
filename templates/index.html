@@ -1,10 +1,10 @@
-<!DOCTYPE html>
+<!DOCTYPE html> 
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token }}">
-    <title>앱이지(Appez) 점검 일정 관리 시스템</title>
+    <title>KICS 점검 일정 관리 시스템</title>
     <style>
         :root { color-scheme: dark; }
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0d1117; color: #f8f9fa; margin: 0; padding: 20px; }
@@ -107,26 +107,25 @@
             <button type="button" class="btn-logout" onclick="logoutUser(false)">🚪 로그아웃</button>
         </div>
 
-        <h2>📋 <span class="brand-accent">APPEZ</span> 정기점검 일정 관리</h2>
+        <h2>📋 <span class="brand-accent">KICS</span> 정기점검 일정 관리</h2>
 
         <!-- 1. 통합 PIN 인증 화면 -->
         <div id="loginSection" class="login-box">
             <div class="form-group">
-                <label>조회 대상 월 <span style="color:#8b949e; font-weight:normal;">(업체 조회 시 적용)</span></label>
-                <div class="month-btn-group">
-                    <button type="button" class="month-btn" id="btnMonthCurr" onclick="selectLoginMonth('{{ current_month }}')">{{ current_month }} 점검</button>
-                    <button type="button" class="month-btn active" id="btnMonthNext" onclick="selectLoginMonth('{{ next_month }}')">{{ next_month }} 점검</button>
-                </div>
-            </div>
-            <div class="form-group">
                 <label>PIN 번호 입력</label>
-                <input type="password" id="pinInput" placeholder="업체 PIN(6자리)" maxlength="30" onkeyup="if(event.key==='Enter') fetchSchedule()">
+                <input type="password" id="pinInput" placeholder="업체 PIN" maxlength="30" onkeyup="if(event.key==='Enter') fetchSchedule()">
             </div>
             <button type="button" class="btn" onclick="fetchSchedule()">접속하기</button>
         </div>
 
         <!-- 2. 조회 결과 및 엔지니어별 일정 관리 -->
         <div id="resultSection">
+            <!-- 당월·익월 모두 일정이 있을 때만 표시되는 월 전환 버튼 -->
+            <div id="userMonthTabs" class="month-btn-group" style="display: none; margin-bottom: 16px;">
+                <button type="button" class="month-btn" id="resTabCurr" onclick="switchUserMonth('{{ current_month }}')">{{ current_month }} 점검</button>
+                <button type="button" class="month-btn" id="resTabNext" onclick="switchUserMonth('{{ next_month }}')">{{ next_month }} 점검</button>
+            </div>
+
             <div class="company-banner">
                 <div>
                     <p class="company-title" id="resCompanyName"></p>
@@ -141,7 +140,6 @@
 
             <div id="engineerList"></div>
         </div>
-    </div>
 
     <!-- 모달: 엔지니어 개별 일정 변경 요청 -->
     <div id="rescheduleModal" class="modal-overlay">
@@ -248,17 +246,17 @@
             }
 
             // 서버 세션만 유실된 경우 현재 탭의 PIN으로 자동 재인증 후 원래 요청 재시도
+            // 서버 세션만 유실된 경우 현재 탭의 PIN으로 자동 재인증 후 원래 요청 재시도
             if (response.status === 401 && url !== '/logout' && url !== '/check-schedule') {
                 const savedPin = sessionStorage.getItem('login_pin');
-                const savedMonth = sessionStorage.getItem('login_month');
-                if (savedPin && savedMonth) {
+                if (savedPin) {
                     const reauthRes = await _origFetch('/check-schedule', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
                             'X-CSRF-Token': getCsrfToken()
                         },
-                        body: JSON.stringify({ pin: savedPin, target_month: savedMonth })
+                        body: JSON.stringify({ pin: savedPin })
                     });
                     const reauthData = await reauthRes.json();
                     if (reauthData.status === 'success') {
@@ -275,7 +273,6 @@
                 }
 
                 sessionStorage.removeItem('login_pin');
-                sessionStorage.removeItem('login_month');
                 sessionStorage.removeItem('user_idle_expires');
                 alert("인증 세션이 만료되었습니다. 다시 로그인해주세요.");
                 window.location.replace('/');
@@ -297,13 +294,16 @@
 
         const IDLE_TIMEOUT_SECONDS = 10 * 60;
         const IDLE_TIMEOUT_MS = IDLE_TIMEOUT_SECONDS * 1000;
+        const CURRENT_MONTH = "{{ current_month }}";
+        const NEXT_MONTH = "{{ next_month }}";
 
         let idleTimerInterval = null;
         let lastActivityWrite = 0;
         let lastKeepAliveCall = 0;
 
-        let selectedLoginMonth = "{{ next_month }}";
+        let schedulesByMonth = {};
         let currentCompany = "";
+        let currentFixedTime = "";
         let currentMonth = "";
         let currentEngineers = [];
 
@@ -317,12 +317,6 @@
             const mins = String(Math.floor(safeSec / 60)).padStart(2, '0');
             const secs = String(safeSec % 60).padStart(2, '0');
             return `${mins}:${secs}`;
-        }
-
-        function selectLoginMonth(monthVal) {
-            selectedLoginMonth = monthVal;
-            document.getElementById('btnMonthCurr').classList.toggle('active', monthVal === '{{ current_month }}');
-            document.getElementById('btnMonthNext').classList.toggle('active', monthVal === '{{ next_month }}');
         }
 
         function showLoading(msg = "처리 중입니다...") {
@@ -393,7 +387,6 @@
                 idleTimerInterval = null;
             }
             sessionStorage.removeItem('login_pin');
-            sessionStorage.removeItem('login_month');
             sessionStorage.removeItem('user_idle_expires');
 
             try {
@@ -413,26 +406,36 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
-            sessionStorage.removeItem('admin_idle_expires');
-
             const savedPin = sessionStorage.getItem('login_pin');
-            const savedMonth = sessionStorage.getItem('login_month');
             const expiresAt = parseInt(sessionStorage.getItem('user_idle_expires') || '0', 10);
 
-            if (savedPin && savedMonth) {
+            if (savedPin) {
                 if (expiresAt && Date.now() >= expiresAt) {
                     logoutUser(true);
                     return;
                 }
                 document.getElementById('pinInput').value = savedPin;
-                selectLoginMonth(savedMonth);
-                fetchSchedule();
+                fetchSchedule(false);
             }
         });
 
-        async function fetchSchedule() {
+        function switchUserMonth(monthVal) {
+            currentMonth = monthVal;
+            currentEngineers = schedulesByMonth[monthVal] || [];
+
+            document.getElementById('resTabCurr').classList.toggle('active', monthVal === CURRENT_MONTH);
+            document.getElementById('resTabNext').classList.toggle('active', monthVal === NEXT_MONTH);
+
+            document.getElementById('resCompanyName').innerText = `${currentCompany} (${currentMonth} 점검)`;
+            document.getElementById('resCompanySub').innerText = currentFixedTime
+                ? `고정 점검시각: ${currentFixedTime} · 엔지니어별 일정 확인 및 변경이 가능합니다.`
+                : `엔지니어별 일정 확인 완료 및 개별 일정 변경 요청이 가능합니다.`;
+
+            renderEngineers();
+        }
+
+        async function fetchSchedule(keepCurrentMonth = false) {
             const pin = document.getElementById('pinInput').value.trim();
-            const targetMonth = selectedLoginMonth;
             if (!pin) { alert("PIN 번호를 입력해주세요."); return; }
 
             showLoading("인증 및 일정 정보를 확인 중입니다...");
@@ -440,35 +443,40 @@
                 const res = await fetch('/check-schedule', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin, target_month: targetMonth })
+                    body: JSON.stringify({ pin })
                 });
                 const data = await res.json();
                 if (data.csrf_token) setCsrfToken(data.csrf_token);
 
                 if (data.status === 'admin_success') {
                     sessionStorage.removeItem('login_pin');
-                    sessionStorage.removeItem('login_month');
                     sessionStorage.removeItem('user_idle_expires');
-                    sessionStorage.removeItem('admin_idle_expires');
                     window.location.href = data.redirect || '/admin';
                     return;
                 }
 
                 if (data.status === 'success') {
                     sessionStorage.setItem('login_pin', pin);
-                    sessionStorage.setItem('login_month', targetMonth);
                     startIdleMonitor();
 
                     currentCompany = data.company_name;
-                    currentMonth = data.selected_month;
-                    currentEngineers = data.engineers || [];
+                    currentFixedTime = data.fixed_time || '';
+                    schedulesByMonth = data.schedules_by_month || {};
 
-                    document.getElementById('resCompanyName').innerText = `${currentCompany} (${currentMonth} 점검)`;
-                    document.getElementById('resCompanySub').innerText = data.fixed_time
-                        ? `고정 점검시각: ${data.fixed_time} · 엔지니어별 일정 확인 및 변경이 가능합니다.`
-                        : `엔지니어별 일정 확인 완료 및 개별 일정 변경 요청이 가능합니다.`;
+                    const currList = schedulesByMonth[CURRENT_MONTH] || [];
+                    const nextList = schedulesByMonth[NEXT_MONTH] || [];
 
-                    renderEngineers();
+                    // 당월·익월 모두 등록된 경우에만 월 전환 버튼 노출
+                    const tabsEl = document.getElementById('userMonthTabs');
+                    tabsEl.style.display = (currList.length > 0 && nextList.length > 0) ? 'grid' : 'none';
+
+                    // 익월이 있으면 익월 우선, 없으면 당월 표시 (데이터 갱신 시에는 기존 보던 월 유지)
+                    let targetToShow = nextList.length > 0 ? NEXT_MONTH : CURRENT_MONTH;
+                    if (keepCurrentMonth && currentMonth && (schedulesByMonth[currentMonth] || []).length > 0) {
+                        targetToShow = currentMonth;
+                    }
+
+                    switchUserMonth(targetToShow);
                     document.getElementById('loginSection').style.display = 'none';
                     document.getElementById('resultSection').style.display = 'block';
                 } else {
@@ -567,7 +575,7 @@
                     currentEngineers[idx].상태 = '일정확인완료';
                     renderEngineers();
                     alert(data.message);
-                    await fetchSchedule();
+                    await fetchSchedule(true);
                 } else {
                     if (btn) btn.disabled = false;
                     if (reschedBtn) reschedBtn.disabled = false;
@@ -625,7 +633,7 @@
                 if (data.status === 'success') {
                     closeModal('rescheduleModal');
                     alert(data.message);
-                    await fetchSchedule();
+                    await fetchSchedule(true);
                 } else {
                     alert("⚠️ " + data.message);
                 }
@@ -678,7 +686,7 @@
                 if (data.status === 'success') {
                     closeModal('addEngModal');
                     alert(data.message);
-                    await fetchSchedule();
+                    await fetchSchedule(true);
                 } else {
                     alert("⚠️ " + data.message);
                 }
@@ -743,7 +751,7 @@
                 if (data.status === 'success') {
                     closeModal('editEngModal');
                     alert(data.message);
-                    await fetchSchedule();
+                    await fetchSchedule(true);
                 } else {
                     alert("⚠️ " + data.message);
                 }
@@ -780,7 +788,7 @@
                 const data = await res.json();
                 if (data.status === 'success') {
                     alert(data.message);
-                    await fetchSchedule();
+                    await fetchSchedule(true);
                 } else {
                     alert("⚠️ " + data.message);
                 }
@@ -816,7 +824,7 @@
                 if (data.status === 'success') {
                     closeModal('noteModal');
                     alert(data.message);
-                    await fetchSchedule();
+                    await fetchSchedule(true);
                 } else {
                     alert("⚠️ " + data.message);
                 }

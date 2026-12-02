@@ -202,7 +202,7 @@
 
     <!-- 모달: 일정 데이터 직접 수정 -->
     <div id="adminEditModal" class="modal-overlay">
-        <div class="modal-content">
+        <div class="modal-content"> 
             <h3>✏️ 일정 직접 수정</h3>
             <input type="hidden" id="editRowIndex">
             <div class="form-group"><label>업체명</label><input type="text" id="editCompany"></div>
@@ -293,12 +293,16 @@
 
         const ADMIN_IDLE_TIMEOUT_SECONDS = 10 * 60;
         const ADMIN_IDLE_TIMEOUT_MS = ADMIN_IDLE_TIMEOUT_SECONDS * 1000;
+        const CURRENT_MONTH = "{{ current_month }}";
+        const NEXT_MONTH = "{{ next_month }}";
 
         let adminIdleTimerInterval = null;
         let lastAdminActivityWrite = 0;
         let lastAdminKeepAliveCall = 0;
 
-        let selectedMonth = "{{ next_month }}";
+        let selectedMonth = NEXT_MONTH;
+        let schedulesByMonth = {};
+        let isCompaniesLoaded = false;
         let rawSchedules = []; 
         let rawCompanies = [];
         let currentBatchData = [];
@@ -384,8 +388,37 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             startAdminIdleMonitor();
-            switchTab(selectedMonth);
+            initAdminDashboard();
         });
+
+        async function initAdminDashboard() {
+            showLoading("일정 및 업체 데이터를 불러오는 중입니다...");
+            try {
+                const res = await fetch('/admin/init-data');
+                if (res.status === 404) {
+                    hideLoading();
+                    switchTab(selectedMonth);
+                    return;
+                }
+                const data = await res.json();
+                if (data.status === 'success') {
+                    schedulesByMonth = data.schedules_by_month || {};
+                    rawCompanies = data.companies || [];
+                    isCompaniesLoaded = true;
+
+                    const nextList = schedulesByMonth[NEXT_MONTH] || [];
+                    const currList = schedulesByMonth[CURRENT_MONTH] || [];
+                    selectedMonth = (nextList.length > 0 || currList.length === 0) ? NEXT_MONTH : CURRENT_MONTH;
+                    switchTab(selectedMonth);
+                } else {
+                    alert("데이터 로드 실패: " + data.message);
+                }
+            } catch (e) {
+                alert("초기 데이터 통신 오류가 발생했습니다.");
+            } finally {
+                hideLoading();
+            }
+        }
 
         function switchTab(tabType) {
             document.querySelectorAll('.month-tab').forEach(btn => btn.classList.remove('active'));
@@ -394,17 +427,29 @@
                 document.getElementById('tabCompany').classList.add('active');
                 document.getElementById('scheduleSection').style.display = 'none';
                 document.getElementById('companySection').style.display = 'block';
-                loadCompanyData();
+
+                if (isCompaniesLoaded) {
+                    renderCompanies();
+                } else {
+                    loadCompanyData();
+                }
             } else {
                 selectedMonth = tabType;
                 document.getElementById('filterDate').value = "";
-                if (tabType === '{{ current_month }}') document.getElementById('tabCurr').classList.add('active');
+                if (tabType === CURRENT_MONTH) document.getElementById('tabCurr').classList.add('active');
                 else document.getElementById('tabNext').classList.add('active');
                 
                 document.getElementById('scheduleSection').style.display = 'block';
                 document.getElementById('companySection').style.display = 'none';
                 document.getElementById('batchTargetMonth').value = tabType;
-                loadMonthSchedules(tabType);
+
+                if (Object.prototype.hasOwnProperty.call(schedulesByMonth, tabType)) {
+                    document.getElementById('currentSelectedMonth').innerText = tabType;
+                    rawSchedules = schedulesByMonth[tabType];
+                    filterAndRenderSchedules();
+                } else {
+                    loadMonthSchedules(tabType);
+                }
             }
         }
 
@@ -422,6 +467,7 @@
                 });
                 const data = await res.json();
                 if (data.status === 'success') {
+                    schedulesByMonth[month] = data.schedules;
                     rawSchedules = data.schedules;
                     filterAndRenderSchedules();
                 } else {
@@ -925,7 +971,10 @@
                     alert(data.message);
                     closeBatchPreview();
                     clearPasteInput();
-                    if (selectedMonth === targetMonthToSave) await loadMonthSchedules(selectedMonth);
+                    delete schedulesByMonth[targetMonthToSave];
+                    if (selectedMonth === targetMonthToSave) {
+                        await loadMonthSchedules(selectedMonth);
+                    }
                 } else {
                     alert("⚠️ 저장 실패: " + data.message);
                 }
@@ -945,6 +994,7 @@
                 const data = await res.json();
                 if (data.status === 'success') {
                     rawCompanies = data.companies;
+                    isCompaniesLoaded = true;
                     renderCompanies();
                 } else {
                     alert("조회 실패: " + data.message);
