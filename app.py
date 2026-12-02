@@ -1016,7 +1016,7 @@ def admin_edit_company():
 
     # 일반 업체는 숫자 6자리 PIN 강제
     if comp_name.lower() not in ("관리자", "admin") and not re.fullmatch(r"\d{6}", new_pin):
-        return jsonify({"status": "error", "message": "업체 접속 PIN 번호는 숫자 6자리로 입력해주세요."})
+        return jsonify({"status": "error", "message": "업체 접속 PIN 번호를 확인해주세요."})
 
     try:
         sheet = get_google_sheet("업체")
@@ -1062,7 +1062,7 @@ def admin_add_company():
         return jsonify({"status": "error", "message": "업체명과 PIN 번호는 필수 입력 항목입니다."})
 
     if company_name.lower() not in ("관리자", "admin") and not re.fullmatch(r"\d{6}", pin):
-        return jsonify({"status": "error", "message": "업체 접속 PIN 번호는 숫자 6자리로 입력해주세요."})
+        return jsonify({"status": "error", "message": "업체 접속 PIN 번호를 확인해주세요"})
 
     try:
         sheet = get_google_sheet("업체")
