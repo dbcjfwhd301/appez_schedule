@@ -83,6 +83,7 @@
         .btn-approve:hover { background: #218838; }
         .btn-reject { background: #dc3545; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; margin-left: 5px; }
         .btn-edit { background: #30363d; color: #fff; border: 1px solid #4a535c; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; margin-bottom: 4px; display: block; width: 100%; box-sizing: border-box; transition: 0.2s; }
+        .btn-edit:last-child { margin-bottom: 0; }
         .btn-edit:hover { background: #ff7f00; border-color: #ff7f00; }
 
         /* 모달 스타일 */
@@ -279,8 +280,12 @@
                 <div class="pii-row"><span class="pii-label">비고</span><span class="pii-val" id="piiNote"></span></div>
             </div>
             <p class="pii-notice">※ 내용 확인 완료 처리 시 보안을 위해 성별·생년월일·이메일·연락처는 즉시 파기되며, 목록에서 해당 업체 바로 아래로 정렬됩니다.</p>
+            <div class="form-group" style="margin-top: 14px; margin-bottom: 0;">
+                <label for="piiAdminPassword" style="color: #ff9800;">🔒 관리자 암호 재입력 (오입력·조기 파기 방지)</label>
+                <input type="password" id="piiAdminPassword" placeholder="관리자 접속 암호를 입력하세요" autocomplete="current-password" onkeydown="if(event.key==='Enter'){ event.preventDefault(); confirmFromPiiModal(); }">
+            </div>
             <div class="modal-btn-group">
-                <button type="button" class="btn btn-cancel" onclick="document.getElementById('adminPiiDetailModal').style.display='none'">닫기</button>
+                <button type="button" class="btn btn-cancel" onclick="closePiiDetailModal()">닫기</button>
                 <button type="button" class="btn" style="background: #28a745;" onclick="confirmFromPiiModal()">✅ 내용 확인 완료</button>
             </div>
         </div>
@@ -726,9 +731,6 @@
                 }
                 
                 let actionBtns = `<button class="btn-edit" onclick="openAdminEditModal(${rowIdx})">✏️ 직접 수정</button>`;
-                if (cType) {
-                    actionBtns += `<button class="btn-approve" style="width:100%; margin-bottom:4px;" onclick="confirmAddedEngineer(${rowIdx})">✅ 내용 확인</button>`;
-                }
                 if (item.상태.includes('일정변경요청')) {
                     actionBtns += `<div style="display:flex; justify-content:center; gap:5px;"><button class="btn-approve" onclick="processReschedule(${rowIdx}, 'approve')">승인</button><button class="btn-reject" onclick="processReschedule(${rowIdx}, 'reject')">반려</button></div>`;
                 }
@@ -766,40 +768,72 @@
             document.getElementById('piiEmail').innerText = item.이메일 || '-';
             document.getElementById('piiPhone').innerText = item.연락처 || '-';
             document.getElementById('piiNote').innerText = item.비고 || '-';
+            document.getElementById('piiAdminPassword').value = '';
 
             document.getElementById('adminPiiDetailModal').style.display = 'flex';
+        }
+
+        function closePiiDetailModal() {
+            document.getElementById('piiAdminPassword').value = '';
+            document.getElementById('adminPiiDetailModal').style.display = 'none';
         }
 
         async function confirmFromPiiModal() {
             const rowIndex = parseInt(document.getElementById('piiRowIndex').value, 10);
             if (!rowIndex) return;
-            await confirmAddedEngineer(rowIndex);
-        }
 
-        async function confirmAddedEngineer(rowIndex) {
-            const item = rawSchedules.find(s => s.row_index === rowIndex);
-            const targetLabel = item ? `[${item.업체명} - ${item.이름}]` : '해당 엔지니어';
-            if (!confirm(`${targetLabel}의 추가 등록 내용을 확인 완료 처리하시겠습니까?\n확인 시 기재된 개인정보(성별, 생년월일, 이메일, 연락처)는 즉시 삭제됩니다.`)) {
+            const pwdInput = document.getElementById('piiAdminPassword');
+            const pwd = pwdInput.value.trim();
+            if (!pwd) {
+                alert("개인정보 파기 및 확인 완료 처리를 위해 관리자 암호를 입력해주세요.");
+                pwdInput.focus();
                 return;
             }
 
-            showLoading("추가 엔지니어 확인 및 개인정보 삭제 처리 중입니다...");
+            // 클라이언트 측 관리자 PIN 대조 (평문으로 로드된 경우 즉시 차단)
+            const adminComp = rawCompanies.find(c => c.업체명 === '관리자' || String(c.업체명).toLowerCase() === 'admin');
+            const storedPin = adminComp ? String(adminComp.PIN || '').trim() : '';
+            const isPlainPin = storedPin && !/^\*+$/.test(storedPin) && !storedPin.startsWith('pbkdf2:') && !storedPin.startsWith('scrypt:') && storedPin.length < 32;
+            if (isPlainPin && pwd !== storedPin) {
+                alert("관리자 암호가 일치하지 않습니다.");
+                pwdInput.value = '';
+                pwdInput.focus();
+                return;
+            }
+
+            await confirmAddedEngineer(rowIndex, pwd);
+        }
+
+        async function confirmAddedEngineer(rowIndex, adminPassword) {
+            const item = rawSchedules.find(s => Number(s.row_index) === Number(rowIndex));
+            const targetLabel = item ? `[${item.업체명} - ${item.이름}]` : '해당 엔지니어';
+            if (!confirm(`${targetLabel}의 등록 내용을 확인 완료 처리하시겠습니까?\n확인 시 기재된 개인정보(성별, 생년월일, 이메일, 연락처)는 즉시 삭제됩니다.`)) {
+                return;
+            }
+
+            showLoading("인원 확인 및 개인정보 삭제 처리 중입니다...");
             try {
                 const res = await fetch('/admin/confirm-added-engineer', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         target_month: selectedMonth,
-                        row_index: rowIndex
+                        row_index: rowIndex,
+                        admin_password: adminPassword
                     })
                 });
                 const data = await res.json();
                 if (data.status === 'success') {
-                    document.getElementById('adminPiiDetailModal').style.display = 'none';
+                    closePiiDetailModal();
                     alert("✅ " + data.message);
                     await loadMonthSchedules(selectedMonth);
                 } else {
                     alert("⚠️ 처리 실패: " + data.message);
+                    const pwdInput = document.getElementById('piiAdminPassword');
+                    if (pwdInput) {
+                        pwdInput.value = '';
+                        pwdInput.focus();
+                    }
                 }
             } catch (e) {
                 alert("통신 중 오류가 발생했습니다.");
