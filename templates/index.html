@@ -1,18 +1,16 @@
-<!DOCTYPE html> 
+<!DOCTYPE html>
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token }}">
-    <title>KICS 점검 일정 관리 시스템</title>
+    <title>(주)앱이지 정기점검 일정관리 시스템</title>
     <style>
         :root { color-scheme: dark; }
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0d1117; color: #f8f9fa; margin: 0; padding: 20px; }
-        .container { max-width: 780px; margin: 0 auto; background: #161b22; padding: 25px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); border: 1px solid #30363d; }
-        h2 { margin-top: 0; color: #fff; text-align: center; border-bottom: 2px solid #30363d; padding-bottom: 12px; }
-        .brand-accent { color: #ff7f00; }
+        .container { max-width: 760px; margin: 0 auto; background: #161b22; padding: 25px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); border: 1px solid #30363d; }
+        h2 { margin-top: 0; color: #fff; border-bottom: 2px solid #30363d; padding-bottom: 12px; font-size: 21px; }
 
-        /* 다크 배경에서 캘린더/시계 등 브라우저 기본 아이콘이 잘 보이도록 설정 */
         input[type="date"], input[type="time"] { color-scheme: dark; }
         input[type="date"]::-webkit-calendar-picker-indicator,
         input[type="time"]::-webkit-calendar-picker-indicator {
@@ -21,82 +19,104 @@
         }
 
         /* 상단 세션 타이머 & 로그아웃 바 */
-        .session-topbar { display: none; justify-content: flex-end; align-items: center; gap: 12px; background: #0d1117; padding: 8px 14px; border-radius: 8px; border: 1px solid #30363d; margin-bottom: 16px; }
+        .session-topbar { display: flex; justify-content: flex-end; align-items: center; gap: 12px; background: #0d1117; padding: 8px 14px; border-radius: 8px; border: 1px solid #30363d; margin-bottom: 16px; }
         .session-timer { font-size: 13px; color: #c9d1d9; font-weight: bold; }
         .session-timer span { color: #ff7f00; font-family: monospace; font-size: 14px; }
         .btn-logout { padding: 6px 12px; background: #30363d; color: #f8f9fa; border: 1px solid #4a535c; border-radius: 5px; font-size: 12px; font-weight: bold; cursor: pointer; transition: 0.2s; }
         .btn-logout:hover { background: #da3633; border-color: #da3633; color: #fff; }
 
-        .login-box { max-width: 420px; margin: 30px auto; }
-        .form-group { margin-bottom: 16px; }
-        .form-group label { display: block; font-weight: bold; margin-bottom: 8px; font-size: 13px; color: #c9d1d9; }
-        .form-group input, .form-group select { width: 100%; padding: 11px; background: #0d1117; color: #fff; border: 1px solid #30363d; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+        /* 로그인 영역 */
+        .login-box { max-width: 380px; margin: 30px auto; background: #0d1117; padding: 26px 22px; border-radius: 10px; border: 1px solid #30363d; text-align: center; }
+        .login-box h3 { margin: 0 0 8px 0; color: #ff7f00; font-size: 18px; }
+        .login-desc { font-size: 13px; color: #8b949e; margin: 0 0 18px 0; line-height: 1.5; }
+
+        .form-group { margin-bottom: 14px; text-align: left; }
+        .form-group label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 13px; color: #c9d1d9; }
+        .form-group input, .form-group select { width: 100%; padding: 10px; background: #0d1117; color: #fff; border: 1px solid #30363d; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+        .login-box .form-group input { background: #161b22; text-align: center; font-size: 18px; letter-spacing: 4px; font-weight: bold; }
         .form-group input:focus, .form-group select:focus { outline: none; border-color: #ff7f00; box-shadow: 0 0 0 3px rgba(255, 127, 0, 0.2); }
 
-        /* 월 선택 토글 버튼 */
-        .month-btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .month-btn { padding: 11px; border: 2px solid #30363d; background: #0d1117; color: #8b949e; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; transition: 0.2s; }
-        .month-btn:hover { border-color: #ff7f00; color: #fff; }
-        .month-btn.active { border-color: #ff7f00; background: #ff7f00; color: #fff; box-shadow: 0 4px 12px rgba(255, 127, 0, 0.3); }
+        .btn { width: 100%; padding: 11px; background: #ff7f00; color: #fff; border: none; border-radius: 6px; font-weight: bold; font-size: 14px; cursor: pointer; transition: 0.2s; }
+        .btn:hover { background: #e67200; }
 
-        .btn { width: 100%; padding: 12px; background: #ff7f00; color: #fff; border: none; border-radius: 6px; font-weight: bold; font-size: 15px; cursor: pointer; transition: 0.2s; }
-        .btn:hover:not(:disabled) { background: #e67200; }
-        .btn:disabled { background: #30363d !important; color: #8b949e !important; border-color: #30363d !important; cursor: not-allowed; opacity: 0.65; }
+        /* 업체 배너 & 상단 액션 */
+        .company-banner { background: #0d1117; border: 1px solid #30363d; border-left: 4px solid #ff7f00; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
+        .company-title { font-size: 18px; font-weight: bold; color: #fff; margin-bottom: 4px; }
+        .company-sub { font-size: 13px; color: #8b949e; }
 
-        /* 결과 섹션 */
-        #resultSection { display: none; }
-        .company-banner { background: #0d1117; border: 1px solid #30363d; border-left: 4px solid #ff7f00; padding: 16px; border-radius: 8px; margin-bottom: 18px; }
-        .company-title { font-size: 18px; font-weight: bold; color: #fff; margin: 0 0 4px 0; }
-        .company-sub { font-size: 13px; color: #8b949e; margin: 0; }
+        .month-switch-row { display: flex; gap: 8px; margin-bottom: 14px; }
+        .month-btn { flex: 1; padding: 9px 12px; background: #0d1117; color: #8b949e; border: 1px solid #30363d; border-radius: 6px; font-weight: bold; font-size: 13px; cursor: pointer; transition: 0.2s; }
+        .month-btn.active { background: #ff7f00; color: #fff; border-color: #ff7f00; }
 
-        .top-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-        .btn-sub { padding: 8px 14px; background: #30363d; color: #f8f9fa; border: 1px solid #4a535c; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; transition: 0.2s; }
-        .btn-sub:hover { background: #ff7f00; border-color: #ff7f00; color: #fff; }
+        .top-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
+        .btn-sub { padding: 9px 14px; background: #21262d; color: #f8f9fa; border: 1px solid #4a535c; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-sub:hover { background: #30363d; border-color: #ff7f00; }
+        .btn-sub.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+        .btn-sub.primary:hover { background: #1158c7; }
 
         /* 엔지니어 카드 */
-        .eng-card { background: #0d1117; border: 1px solid #30363d; border-radius: 10px; padding: 16px; margin-bottom: 14px; }
-        .eng-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
+        .eng-card { background: #0d1117; border: 1px solid #30363d; border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+        .eng-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
         .eng-name { font-size: 16px; font-weight: bold; color: #fff; }
-        .eng-schedule-tag { background: #161b22; border: 1px solid #ff7f00; color: #ff7f00; padding: 5px 10px; border-radius: 6px; font-size: 13px; font-weight: bold; display: inline-block; margin-bottom: 10px; }
-        .eng-info { font-size: 13px; color: #c9d1d9; line-height: 1.6; margin-bottom: 12px; }
-        .eng-note { font-size: 12px; color: #8b949e; background: #161b22; padding: 8px 10px; border-radius: 5px; margin-bottom: 12px; border: 1px solid #21262d; }
+        .badge { padding: 4px 9px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+        .badge-wait { background: #21262d; color: #c9d1d9; border: 1px solid #4a535c; }
+        .badge-done { background: #1a3a22; color: #4caf50; }
+        .badge-req { background: #4a3a16; color: #ffca28; }
 
-        .status-badge { padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: bold; }
-        .status-wait { background: #30363d; color: #c9d1d9; }
-        .status-done { background: #1a3a22; color: #4caf50; border: 1px solid #2ea043; }
-        .status-req { background: #4a3a16; color: #ffca28; border: 1px solid #d29922; }
-
-        .eng-btn-row { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid #21262d; padding-top: 12px; }
-        .btn-confirm-eng { flex: 1.4; min-width: 130px; padding: 9px 12px; background: #28a745; color: #fff; border: none; border-radius: 5px; font-weight: bold; font-size: 13px; cursor: pointer; transition: 0.2s; }
-        .btn-confirm-eng:hover:not(:disabled) { background: #218838; }
-        button.btn-confirm-eng:disabled { background: #21262d !important; color: #6e7681 !important; border: 1px solid #30363d !important; cursor: not-allowed !important; opacity: 0.65; }
-
-        .btn-resched-eng { flex: 1.2; min-width: 120px; padding: 9px 12px; background: #ff7f00; color: #fff; border: none; border-radius: 5px; font-weight: bold; font-size: 13px; cursor: pointer; transition: 0.2s; }
-        .btn-resched-eng:hover:not(:disabled) { background: #e67200; }
-        button.btn-resched-eng:disabled { background: #21262d !important; color: #6e7681 !important; border: 1px solid #30363d !important; cursor: not-allowed !important; opacity: 0.65; }
-
-        .btn-small { padding: 9px 11px; background: #161b22; color: #c9d1d9; border: 1px solid #30363d; border-radius: 5px; font-size: 12px; font-weight: bold; cursor: pointer; transition: 0.2s; }
-        .btn-small:hover:not(:disabled) { border-color: #8b949e; color: #fff; }
-        .btn-del:hover:not(:disabled) { background: #da3633; border-color: #da3633; color: #fff; }
-        button.btn-small:disabled, button.btn-del:disabled { background: #161b22 !important; color: #484f58 !important; border-color: #21262d !important; cursor: not-allowed !important; opacity: 0.5; }
-
-        /* 모달 */
-        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.75); z-index: 3000; justify-content: center; align-items: center; }
-        .modal-content { background: #161b22; padding: 24px; border-radius: 12px; width: 400px; max-width: 92%; border: 1px solid #30363d; }
-        .modal-content h3 { margin-top: 0; color: #ff7f00; text-align: center; }
-        .modal-btn-group { display: flex; gap: 10px; margin-top: 18px; }
-        .btn-cancel { background: #30363d; color: #c9d1d9; }
-        .btn-cancel:hover { background: #4a535c; }
-
-        /* 글로벌 로딩 */
-        #globalLoading { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.75); z-index: 9999; justify-content: center; align-items: center; flex-direction: column; }
-        .spinner-circle { width: 46px; height: 46px; border: 5px solid #30363d; border-top: 5px solid #ff7f00; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 12px; }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-
-        .modal-content { box-sizing: border-box; }
+        .eng-schedule-tag { display: inline-block; background: #161b22; border: 1px solid #30363d; color: #ff9800; padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 10px; }
+        .eng-info { font-size: 13px; color: #8b949e; margin-bottom: 12px; }
+        .eng-info b { color: #c9d1d9; }
         .eng-info-item { display: inline-block; }
         .eng-info-item + .eng-info-item::before { content: " / "; color: #484f58; margin: 0 4px; }
 
+        .eng-btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn-confirm-eng { flex: 1; min-width: 110px; padding: 9px 12px; background: #28a745; color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-confirm-eng:hover:not(:disabled) { background: #218838; }
+        .btn-resched-eng { flex: 1; min-width: 120px; padding: 9px 12px; background: #ff7f00; color: #fff; border: none; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-resched-eng:hover:not(:disabled) { background: #e67200; }
+        .btn-small { padding: 9px 12px; background: #21262d; color: #c9d1d9; border: 1px solid #4a535c; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-small:hover:not(:disabled) { background: #30363d; color: #fff; }
+        .btn-small.danger:hover:not(:disabled) { background: #da3633; border-color: #da3633; color: #fff; }
+        button:disabled { opacity: 0.42; cursor: not-allowed; }
+
+        .empty-box { text-align: center; padding: 36px 16px; background: #0d1117; border: 1px dashed #30363d; border-radius: 10px; color: #8b949e; font-size: 14px; line-height: 1.6; }
+
+        /* 개인정보 동의 체크박스 영역 */
+        .consent-box { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 12px; margin-top: 14px; text-align: left; }
+        .consent-item { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: #c9d1d9; line-height: 1.45; cursor: pointer; margin-bottom: 10px; }
+        .consent-item:last-child { margin-bottom: 0; }
+        .consent-item input[type="checkbox"] { width: 16px; height: 16px; margin-top: 2px; accent-color: #ff7f00; flex-shrink: 0; cursor: pointer; }
+        .btn-link-inline { background: none; border: none; color: #ff9800; font-size: 12px; font-weight: bold; text-decoration: underline; cursor: pointer; padding: 0 2px; }
+        .btn-link-inline:hover { color: #ffb74d; }
+
+        /* 하단 개인정보 처리방침 링크 바 */
+        .privacy-footer { margin-top: 22px; padding-top: 14px; border-top: 1px solid #30363d; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px; color: #8b949e; }
+        .btn-policy-link { background: #0d1117; color: #c9d1d9; border: 1px solid #30363d; padding: 5px 11px; border-radius: 5px; font-size: 12px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-policy-link:hover { border-color: #ff7f00; color: #ff9800; }
+
+        /* 모달 스타일 */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.72); z-index: 3000; justify-content: center; align-items: center; }
+        .modal-overlay.modal-top { z-index: 4000; background: rgba(0, 0, 0, 0.8); }
+        .modal-content { background: #161b22; padding: 24px; border-radius: 12px; width: 430px; max-width: 92%; border: 1px solid #30363d; box-shadow: 0 8px 24px rgba(0,0,0,0.5); box-sizing: border-box; max-height: 90vh; overflow-y: auto; }
+        .modal-content h3 { margin-top: 0; color: #fff; text-align: center; font-size: 17px; }
+        .modal-btn-group { display: flex; gap: 10px; margin-top: 18px; }
+        .modal-btn-group .btn-cancel { background: #30363d; color: #c9d1d9; }
+        .modal-btn-group .btn-cancel:hover { background: #4a535c; }
+
+        /* 약관/처리방침 본문 박스 */
+        .policy-scroll-box { background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 14px 16px; max-height: 58vh; overflow-y: auto; font-size: 12.5px; color: #c9d1d9; line-height: 1.65; text-align: left; }
+        .policy-scroll-box h4 { color: #ff9800; margin: 14px 0 6px 0; font-size: 13px; }
+        .policy-scroll-box h4:first-child { margin-top: 0; }
+        .policy-scroll-box ul { margin: 4px 0 8px 0; padding-left: 18px; }
+        .policy-scroll-box li { margin-bottom: 4px; }
+
+        /* 글로벌 로딩 스피너 */
+        #globalLoading { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.75); z-index: 9999; justify-content: center; align-items: center; flex-direction: column; }
+        .spinner-circle { width: 48px; height: 48px; border: 5px solid #30363d; border-top: 5px solid #ff7f00; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 14px; }
+        .loading-text { color: #fff; font-size: 14px; font-weight: bold; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* 모바일 반응형 */
         @media (max-width: 640px) {
             body { padding: 10px; }
             .container { padding: 16px 14px; border-radius: 10px; }
@@ -107,7 +127,7 @@
             .session-timer span { font-size: 13px; }
             .btn-logout { padding: 5px 10px; font-size: 11px; }
 
-            .login-box { margin: 16px auto; }
+            .login-box { margin: 16px auto; padding: 20px 16px; }
             .company-banner { padding: 12px; }
             .company-title { font-size: 16px; }
             .company-sub { font-size: 12px; line-height: 1.4; }
@@ -132,126 +152,269 @@
 
             .modal-content { padding: 18px 16px; width: 94%; max-width: 94%; }
             .form-group input, .form-group select { max-width: 100%; min-width: 0; font-size: 14px; }
+            .privacy-footer { flex-direction: column; align-items: stretch; text-align: center; }
         }
     </style>
 </head>
 <body>
+    <!-- 글로벌 로딩 오버레이 -->
     <div id="globalLoading">
         <div class="spinner-circle"></div>
-        <div id="globalLoadingText" style="font-size:14px; font-weight:bold;">처리 중입니다...</div>
+        <div class="loading-text" id="globalLoadingText">처리 중입니다...</div>
     </div>
 
     <div class="container">
-        <!-- 상단 유휴 타이머 및 로그아웃 바 -->
-        <div id="userSessionBar" class="session-topbar">
-            <div class="session-timer">⏱️ 자동 로그아웃까지 <span id="userTimerText">10:00</span></div>
-            <button type="button" class="btn-logout" onclick="logoutUser(false)">🚪 로그아웃</button>
-        </div>
+        <h2>📋 정기점검 일정 확인 시스템</h2>
 
-        <h2>📋 <span class="brand-accent">KICS</span> 정기점검 일정 관리</h2>
-
-        <!-- 1. 통합 PIN 인증 화면 -->
-        <div id="loginSection" class="login-box">
-            <div class="form-group">
-                <label>PIN 번호 입력</label>
-                <input type="password" id="pinInput" placeholder="업체 PIN" maxlength="30" onkeyup="if(event.key==='Enter') fetchSchedule()">
+        <!-- [1] 로그인 화면 -->
+        <div id="loginSection">
+            <div class="login-box">
+                <h3>🔐 업체 접속 인증</h3>
+                <p class="login-desc">안내받으신 업체 전용 <b>6자리 PIN 번호</b>를 입력하세요.</p>
+                <div class="form-group">
+                    <label for="pinInput">접속 PIN 번호</label>
+                    <input type="password" id="pinInput" maxlength="12" placeholder="••••••" autocomplete="off" onkeydown="if(event.key==='Enter'){ event.preventDefault(); userLogin(); }">
+                </div>
+                <button type="button" class="btn" onclick="userLogin()">일정 조회하기</button>
             </div>
-            <button type="button" class="btn" onclick="fetchSchedule()">접속하기</button>
         </div>
 
-        <!-- 2. 조회 결과 및 엔지니어별 일정 관리 -->
-        <div id="resultSection">
-            <!-- 당월·익월 모두 일정이 있을 때만 표시되는 월 전환 버튼 -->
-            <div id="userMonthTabs" class="month-btn-group" style="display: none; margin-bottom: 16px;">
-                <button type="button" class="month-btn" id="resTabCurr" onclick="switchUserMonth('{{ current_month }}')">{{ current_month }} 점검</button>
-                <button type="button" class="month-btn" id="resTabNext" onclick="switchUserMonth('{{ next_month }}')">{{ next_month }} 점검</button>
+        <!-- [2] 로그인 후 일정 대시보드 -->
+        <div id="scheduleSection" style="display: none;">
+            <div class="session-topbar">
+                <div class="session-timer">⏱️ 자동 로그아웃까지 <span id="userTimerText">10:00</span></div>
+                <button type="button" class="btn-logout" onclick="userLogout(false)">🚪 로그아웃</button>
             </div>
 
             <div class="company-banner">
-                <div>
-                    <p class="company-title" id="resCompanyName"></p>
-                    <p class="company-sub" id="resCompanySub"></p>
-                </div>
+                <div class="company-title" id="bannerCompanyName"></div>
+                <div class="company-sub" id="bannerCompanySub">배정된 정기점검 일정을 확인하시고 [일정 확인] 또는 [일정 변경 요청]을 진행해 주세요.</div>
+            </div>
+
+            <div class="month-switch-row" id="monthSwitchRow" style="display: none;">
+                <button type="button" class="month-btn" id="btnMonthCurr" onclick="switchUserMonth(currentMonthLabel)"></button>
+                <button type="button" class="month-btn active" id="btnMonthNext" onclick="switchUserMonth(nextMonthLabel)"></button>
             </div>
 
             <div class="top-actions">
-                <button type="button" class="btn-sub" onclick="openAddEngineerModal()">+ 방문 엔지니어 추가</button>
-                <button type="button" class="btn-sub" onclick="openNoteModal()">📝 업체 비고 등록</button>
+                <button type="button" class="btn-sub primary" onclick="openAddEngineerModal()">+ 출입 엔지니어 추가</button>
+                <button type="button" class="btn-sub" onclick="refreshUserSchedules()">🔄 새로고침</button>
             </div>
 
             <div id="engineerList"></div>
         </div>
 
-    <!-- 모달: 엔지니어 개별 일정 변경 요청 -->
-    <div id="rescheduleModal" class="modal-overlay">
-        <div class="modal-content">
-            <h3>📅 엔지니어 일정 변경 요청</h3>
-            <p id="reschedTargetLabel" style="font-size:13px; color:#c9d1d9; text-align:center; margin-bottom:15px;"></p>
-            <input type="hidden" id="reschedRowIndex">
-            <input type="hidden" id="reschedEngName">
-            <div class="form-group"><label>희망 점검일자 *</label><input type="date" id="reschedDate"></div>
-            <div class="form-group"><label>희망 점검시간 *</label><input type="time" id="reschedTime"></div>
-            <div class="form-group"><label>변경 요청 사유 *</label><input type="text" id="reschedReason" placeholder="예: 담당자 출장으로 인한 일자 변경"></div>
-            <div class="modal-btn-group">
-                <button type="button" class="btn btn-cancel" onclick="closeModal('rescheduleModal')">취소</button>
-                <button type="button" class="btn" onclick="submitReschedule()">변경 요청 접수</button>
-            </div>
+        <!-- 하단 개인정보 처리방침 안내 바 -->
+        <div class="privacy-footer">
+            <span>© (주)앱이지 아키텍처팀 · 정기점검 일정관리 시스템</span>
+            <button type="button" class="btn-policy-link" onclick="openPrivacyPolicyModal()">🔒 개인정보 처리방침</button>
         </div>
     </div>
 
-    <!-- 모달: 신규 엔지니어 추가 (이름, 생년월일, 이메일, 연락처, 성별만 입력) -->
-    <div id="addEngModal" class="modal-overlay">
+    <!-- 모달 1: 출입 엔지니어 추가 -->
+    <div id="addEngineerModal" class="modal-overlay">
         <div class="modal-content">
-            <h3>➕ 방문 엔지니어 추가</h3>
-            <div class="form-group"><label>성함 *</label><input type="text" id="addEngName"></div>
-            <div class="form-group"><label>성별 *</label>
-                <select id="addEngGender"><option value="남">남</option><option value="여">여</option></select>
+            <h3>➕ 출입 엔지니어 추가</h3>
+            <div class="form-group">
+                <label>성함 *</label>
+                <input type="text" id="addEngName" placeholder="예: 홍길동">
             </div>
-            <div class="form-group"><label>연락처 *</label><input type="text" id="addEngPhone"></div>
-            <!-- 모달: 신규 엔지니어 추가 내 생년월일 입력란 -->
+            <div class="form-group">
+                <label>성별 *</label>
+                <select id="addEngGender">
+                    <option value="">선택하세요</option>
+                    <option value="남">남</option>
+                    <option value="여">여</option>
+                </select>
+            </div>
             <div class="form-group">
                 <label>생년월일 *</label>
-                <input type="date" id="addEngBirth" onclick="try { this.showPicker(); } catch (e) {}">
+                <input type="text" id="addEngBirth" placeholder="예: 1990-01-01 또는 19900101">
             </div>
-            <div class="form-group"><label>이메일 *</label><input type="email" id="addEngEmail" placeholder="example@company.com"></div>
+            <div class="form-group">
+                <label>이메일 *</label>
+                <input type="email" id="addEngEmail" placeholder="example@company.com">
+            </div>
+            <div class="form-group">
+                <label>연락처 *</label>
+                <input type="tel" id="addEngPhone" placeholder="예: 010-1234-5678">
+            </div>
+
+            <!-- 필수 개인정보 동의 체크박스 2종 -->
+            <div class="consent-box">
+                <label class="consent-item">
+                    <input type="checkbox" id="addConsentPii">
+                    <span><b>[필수]</b> 개인정보 수집·이용에 동의합니다. <button type="button" class="btn-link-inline" onclick="openPrivacyConsentModal()">[내용 보기]</button></span>
+                </label>
+                <label class="consent-item">
+                    <input type="checkbox" id="addConsentProxy">
+                    <span><b>[필수]</b> 소속 엔지니어의 정보를 대신 입력하는 경우, 대상자 본인에게 개인정보 제공 및 수집·이용 내역을 고지하고 사전 동의를 받았음을 확인합니다.</span>
+                </label>
+            </div>
+
             <div class="modal-btn-group">
-                <button type="button" class="btn btn-cancel" onclick="closeModal('addEngModal')">취소</button>
-                <button type="button" class="btn" onclick="submitAddEngineer()">추가하기</button>
+                <button type="button" class="btn btn-cancel" onclick="closeModal('addEngineerModal')">취소</button>
+                <button type="button" class="btn" onclick="submitAddEngineer()">등록하기</button>
             </div>
         </div>
     </div>
 
-    <!-- 모달: 엔지니어 정보 수정 전체 -->
-    <div id="editEngModal" class="modal-overlay">
+    <!-- 모달 2: 엔지니어 정보 수정 -->
+    <div id="editEngineerModal" class="modal-overlay">
         <div class="modal-content">
             <h3>✏️ 엔지니어 정보 수정</h3>
             <input type="hidden" id="editEngRowIndex">
-            <input type="hidden" id="editEngOrigName">
-            <div class="form-group"><label>성함 *</label><input type="text" id="editEngName" placeholder="홍길동"></div>
-            <div class="form-group"><label>성별 *</label>
-                <select id="editEngGender"><option value="남">남</option><option value="여">여</option></select>
+            <div class="form-group">
+                <label>성함 * (변경 시에만 실명 입력)</label>
+                <input type="text" id="editEngName">
             </div>
-            <div class="form-group"><label>연락처 *</label><input type="text" id="editEngPhone" placeholder="01012345678"></div>
+            <div class="form-group">
+                <label>성별 *</label>
+                <select id="editEngGender">
+                    <option value="">선택하세요</option>
+                    <option value="남">남</option>
+                    <option value="여">여</option>
+                </select>
+            </div>
             <div class="form-group">
                 <label>생년월일 *</label>
-                <input type="date" id="editEngBirth" onclick="try { this.showPicker(); } catch (e) {}">
+                <input type="text" id="editEngBirth" placeholder="예: 1990-01-01 또는 19900101">
             </div>
-            <div class="form-group"><label>이메일 *</label><input type="email" id="editEngEmail" placeholder="example@company.com"></div>
+            <div class="form-group">
+                <label>이메일 *</label>
+                <input type="email" id="editEngEmail" placeholder="example@company.com">
+            </div>
+            <div class="form-group">
+                <label>연락처 *</label>
+                <input type="tel" id="editEngPhone" placeholder="예: 010-1234-5678">
+            </div>
+
+            <!-- 필수 개인정보 동의 체크박스 2종 -->
+            <div class="consent-box">
+                <label class="consent-item">
+                    <input type="checkbox" id="editConsentPii">
+                    <span><b>[필수]</b> 개인정보 수집·이용에 동의합니다. <button type="button" class="btn-link-inline" onclick="openPrivacyConsentModal()">[내용 보기]</button></span>
+                </label>
+                <label class="consent-item">
+                    <input type="checkbox" id="editConsentProxy">
+                    <span><b>[필수]</b> 소속 엔지니어의 정보를 대신 입력하는 경우, 대상자 본인에게 개인정보 제공 및 수집·이용 내역을 고지하고 사전 동의를 받았음을 확인합니다.</span>
+                </label>
+            </div>
+
             <div class="modal-btn-group">
-                <button type="button" class="btn btn-cancel" onclick="closeModal('editEngModal')">취소</button>
-                <button type="button" class="btn" onclick="submitEditEngineer()">저장</button>
+                <button type="button" class="btn btn-cancel" onclick="closeModal('editEngineerModal')">취소</button>
+                <button type="button" class="btn" onclick="submitEditEngineer()">저장하기</button>
             </div>
         </div>
     </div>
 
-    <!-- 모달: 비고 등록 -->
-    <div id="noteModal" class="modal-overlay">
+    <!-- 모달 3: 일정 변경 요청 -->
+    <div id="rescheduleModal" class="modal-overlay">
         <div class="modal-content">
-            <h3>📝 비고 / 전달사항 등록</h3>
-            <div class="form-group"><label>전달 내용</label><input type="text" id="noteInput" placeholder="출입 절차 등 전달사항 입력"></div>
+            <h3>📅 일정 변경 요청</h3>
+            <input type="hidden" id="reschedRowIndex">
+            <div class="form-group">
+                <label>대상 엔지니어</label>
+                <input type="text" id="reschedEngName" readonly style="color:#8b949e;">
+            </div>
+            <div class="form-group">
+                <label>변경 희망 일자 * (주말·공휴일 제외)</label>
+                <input type="date" id="reschedNewDate">
+            </div>
+            <div class="form-group">
+                <label>변경 희망 시간 *</label>
+                <select id="reschedNewTime">
+                    <option value="10:00">10:00</option>
+                    <option value="13:00">13:00</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>변경 사유 *</label>
+                <input type="text" id="reschedReason" placeholder="예: 타 기관 점검 일정 중복">
+            </div>
             <div class="modal-btn-group">
-                <button type="button" class="btn btn-cancel" onclick="closeModal('noteModal')">취소</button>
-                <button type="button" class="btn" onclick="submitNote()">등록</button>
+                <button type="button" class="btn btn-cancel" onclick="closeModal('rescheduleModal')">취소</button>
+                <button type="button" class="btn" onclick="submitReschedule()">변경 요청하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달 4: 개인정보 수집·이용 동의서 전문 (중첩 팝업) -->
+    <div id="privacyConsentModal" class="modal-overlay modal-top">
+        <div class="modal-content" style="width: 500px; max-width: 94%;">
+            <h3>📄 개인정보 수집·이용 동의서</h3>
+            <div class="policy-scroll-box">
+                <p style="margin-top:0;">(주)앱이지는 정기점검 출입 인원 등록 및 일정 관리를 위하여 「개인정보 보호법」 제15조에 따라 아래와 같이 개인정보를 수집·이용합니다.</p>
+                <h4>1. 수집·이용 목적</h4>
+                <ul>
+                    <li>정기점검 출입 엔지니어 신규 등록 및 변경 사항 확인</li>
+                    <li>출입 보안 신청 절차 처리 및 점검 일정 관리</li>
+                </ul>
+                <h4>2. 수집하는 개인정보 항목</h4>
+                <ul>
+                    <li><b>필수 항목</b>: 성명, 성별, 생년월일, 이메일, 연락처</li>
+                </ul>
+                <h4>3. 개인정보의 보유 및 이용 기간</h4>
+                <ul>
+                    <li><b>성별, 생년월일, 이메일, 연락처</b>: 관리자 내용 확인 및 출입 등록 반영 완료 시 <b style="color:#ff9800;">즉시 영구 파기</b>합니다. (단, 관리자 미확인 상태가 지속될 경우 해당 월 정기점검 종료 후 지체 없이 파기)</li>
+                    <li><b>성명(이름) 및 소속 업체명</b>: 암호화하여 저장되며 화면 조회 시 일부 마스킹(예: 홍*동) 처리되어 표시됩니다. 정기점검 일정 관리 및 수행 이력 확인 목적 달성 시까지 보유 후 파기합니다.</li>
+                </ul>
+                <h4>4. 대리 입력에 관한 확인</h4>
+                <ul>
+                    <li>정보주체 본인이 아닌 업체 담당자 또는 동료가 대신 입력하는 경우, 입력자는 반드시 대상 엔지니어 본인으로부터 개인정보 제공에 관한 사전 동의를 득한 후 입력하여야 합니다.</li>
+                </ul>
+                <h4>5. 동의 거부 권리 및 불이익 안내</h4>
+                <ul>
+                    <li>귀하는 개인정보 수집·이용에 대한 동의를 거부할 권리가 있습니다. 다만, 필수 항목에 대한 동의를 거부하실 경우 출입 엔지니어 추가 등록 및 정보 변경이 제한됩니다.</li>
+                </ul>
+            </div>
+            <div class="modal-btn-group">
+                <button type="button" class="btn" onclick="closeModal('privacyConsentModal')">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달 5: 개인정보 처리방침 전문 -->
+    <div id="privacyPolicyModal" class="modal-overlay modal-top">
+        <div class="modal-content" style="width: 540px; max-width: 94%;">
+            <h3>🔒 개인정보 처리방침</h3>
+            <div class="policy-scroll-box">
+                <p style="margin-top:0;">(주)앱이지(이하 '회사')는 「개인정보 보호법」에 따라 정보주체의 개인정보를 보호하고 이와 관련한 고충을 신속하고 원활하게 처리할 수 있도록 다음과 같이 개인정보 처리방침을 수립·공개합니다.</p>
+
+                <h4>제1조 (개인정보의 처리 목적)</h4>
+                <p>회사는 다음의 목적을 위하여 개인정보를 처리합니다. 처리하고 있는 개인정보는 다음의 목적 이외의 용도로는 이용되지 않으며, 이용 목적이 변경되는 경우에는 「개인정보 보호법」 제18조에 따라 별도의 동의를 받는 등 필요한 조치를 이행합니다.</p>
+                <ul>
+                    <li>정기점검 수행 엔지니어 배정 및 일정 확인·변경 관리</li>
+                    <li>출입 인원 추가·변경에 따른 보안 출입 신청 처리</li>
+                </ul>
+
+                <h4>제2조 (처리하는 개인정보 항목 및 보유·파기 절차)</h4>
+                <ul>
+                    <li>회사는 출입 인원 추가 및 정보 수정 시 <b>성명, 성별, 생년월일, 이메일, 연락처</b>를 수집합니다.</li>
+                    <li>수집된 항목 중 <b>성별, 생년월일, 이메일, 연락처</b>는 관리자가 등록 내용을 확인하고 출입 신청 절차를 완료하는 즉시 시스템에서 <b style="color:#ff9800;">복구 불가능한 방식으로 영구 삭제(파기)</b>합니다.</li>
+                    <li><b>성명(이름)</b>은 암호화하여 저장되며, 화면 조회 시 일부 마스킹(예: 홍*동) 처리되어 표시됩니다. 해당 월 정기점검 일정 식별 및 수행 이력 관리 목적 달성 시 지체 없이 파기합니다.</li>
+                </ul>
+
+                <h4>제3조 (개인정보의 안전성 확보 조치)</h4>
+                <ul>
+                    <li><b>전송 및 저장 암호화</b>: 모든 네트워크 통신 구간에 암호화(HTTPS)를 적용하며, 성명·생년월일·이메일·연락처 및 접속 PIN은 암호화 알고리즘으로 암호화하여 저장합니다.</li>
+                    <li><b>접근 권한 제한 및 세션 통제</b>: 업체별 고유 6자리 PIN 인증 및 관리자 인증을 통해 권한이 부여된 인원만 접근할 수 있도록 통제하며, 일정 시간 미활동 시 자동 로그아웃 처리합니다.</li>
+                </ul>
+
+                <h4>제4조 (개인정보의 제3자 제공 및 위탁)</h4>
+                <p>회사는 정보주체의 동의가 있거나 법률에 특별한 규정이 있는 경우를 제외하고는 개인정보를 제3자에게 제공하지 않습니다. 단, 정기점검 대상 기관의 시설 출입 승인을 위해 필요한 최소 범위 내에서 해당 기관 출입 관리 부서에 출입 인원 정보가 제출될 수 있습니다.</p>
+
+                <h4>제5조 (정보주체의 권리·의무 및 행사 방법)</h4>
+                <p>정보주체는 언제든지 자신의 개인정보 열람·정정·삭제·처리정지를 요구할 수 있으며, 소속 업체 담당자 또는 아래 개인정보 보호 담당 부서를 통해 요청하실 수 있습니다.</p>
+                <ul>
+                    <li><b>개인정보 보호 담당 부서</b>: (주)앱이지 아키텍처팀 (정기점검 일정관리 담당자)</li>
+                </ul>
+
+                <h4>제6조 (개인정보 처리방침의 변경)</h4>
+                <p style="margin-bottom:0;">이 개인정보 처리방침은 <b>2026년 12월 3일</b>부터 적용됩니다.</p>
+            </div>
+            <div class="modal-btn-group">
+                <button type="button" class="btn" onclick="closeModal('privacyPolicyModal')">닫기</button>
             </div>
         </div>
     </div>
@@ -278,48 +441,12 @@
                     'X-CSRF-Token': getCsrfToken()
                 };
             }
-            let response = await _origFetch(url, opts);
-
+            const response = await _origFetch(url, opts);
             if (response.status === 403 && url !== '/logout') {
-                alert("세션이 만료되어 페이지를 새로고침합니다.");
-                window.location.reload();
-                return new Promise(() => {});
-            }
-
-            // 서버 세션만 유실된 경우 현재 탭의 PIN으로 자동 재인증 후 원래 요청 재시도
-            // 서버 세션만 유실된 경우 현재 탭의 PIN으로 자동 재인증 후 원래 요청 재시도
-            if (response.status === 401 && url !== '/logout' && url !== '/check-schedule') {
-                const savedPin = sessionStorage.getItem('login_pin');
-                if (savedPin) {
-                    const reauthRes = await _origFetch('/check-schedule', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-Token': getCsrfToken()
-                        },
-                        body: JSON.stringify({ pin: savedPin })
-                    });
-                    const reauthData = await reauthRes.json();
-                    if (reauthData.status === 'success') {
-                        if (reauthData.csrf_token) setCsrfToken(reauthData.csrf_token);
-                        const retryOpts = {
-                            ...opts,
-                            headers: {
-                                ...(opts.headers || {}),
-                                'X-CSRF-Token': getCsrfToken()
-                            }
-                        };
-                        return _origFetch(url, retryOpts);
-                    }
-                }
-
-                sessionStorage.removeItem('login_pin');
-                sessionStorage.removeItem('user_idle_expires');
-                alert("인증 세션이 만료되었습니다. 다시 로그인해주세요.");
+                alert("세션이 만료되었습니다. 다시 PIN 번호로 로그인해 주세요.");
                 window.location.replace('/');
                 return new Promise(() => {});
             }
-
             return response;
         };
 
@@ -333,25 +460,19 @@
                 .replace(/'/g, '&#39;');
         }
 
-        const IDLE_TIMEOUT_SECONDS = 10 * 60;
-        const IDLE_TIMEOUT_MS = IDLE_TIMEOUT_SECONDS * 1000;
-        const CURRENT_MONTH = "{{ current_month }}";
-        const NEXT_MONTH = "{{ next_month }}";
+        const USER_IDLE_TIMEOUT_SECONDS = 10 * 60;
+        const USER_IDLE_TIMEOUT_MS = USER_IDLE_TIMEOUT_SECONDS * 1000;
 
-        let idleTimerInterval = null;
-        let lastActivityWrite = 0;
-        let lastKeepAliveCall = 0;
+        let userIdleTimerInterval = null;
+        let lastUserActivityWrite = 0;
+        let lastUserKeepAliveCall = 0;
 
-        let schedulesByMonth = {};
         let currentCompany = "";
-        let currentFixedTime = "";
-        let currentMonth = "";
+        let currentMonthLabel = "{{ current_month }}";
+        let nextMonthLabel = "{{ next_month }}";
+        let activeMonth = "{{ next_month }}";
+        let schedulesByMonth = {};
         let currentEngineers = [];
-
-        function isScheduleFinalized(statusStr) {
-            const s = (statusStr || '').trim();
-            return s === '일정확인완료' || s === '일정변경완료';
-        }
 
         function formatSecondsMMSS(totalSec) {
             const safeSec = Math.max(0, totalSec);
@@ -360,56 +481,54 @@
             return `${mins}:${secs}`;
         }
 
-        function showLoading(msg = "처리 중입니다...") {
-            document.getElementById('globalLoadingText').innerText = msg;
+        function showLoading(message = "처리 중입니다...") {
+            document.getElementById('globalLoadingText').innerText = message;
             document.getElementById('globalLoading').style.display = 'flex';
         }
         function hideLoading() {
             document.getElementById('globalLoading').style.display = 'none';
         }
-        function closeModal(id) {
-            document.getElementById(id).style.display = 'none';
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
         }
 
-        function isUserLoggedIn() {
-            return Boolean(sessionStorage.getItem('login_pin'));
+        function openPrivacyConsentModal() {
+            document.getElementById('privacyConsentModal').style.display = 'flex';
         }
 
-        function resetIdleTimer(force = false) {
-            if (!isUserLoggedIn()) return;
+        function openPrivacyPolicyModal() {
+            document.getElementById('privacyPolicyModal').style.display = 'flex';
+        }
+
+        function resetUserIdleTimer(force = false) {
+            if (document.getElementById('scheduleSection').style.display === 'none') return;
             const now = Date.now();
-            if (!force && now - lastActivityWrite < 1000) return;
-            lastActivityWrite = now;
+            if (!force && now - lastUserActivityWrite < 1000) return;
+            lastUserActivityWrite = now;
 
-            const expiresAt = now + IDLE_TIMEOUT_MS;
+            const expiresAt = now + USER_IDLE_TIMEOUT_MS;
             sessionStorage.setItem('user_idle_expires', String(expiresAt));
-            document.getElementById('userTimerText').innerText = formatSecondsMMSS(IDLE_TIMEOUT_SECONDS);
+            document.getElementById('userTimerText').innerText = formatSecondsMMSS(USER_IDLE_TIMEOUT_SECONDS);
 
-            if (now - lastKeepAliveCall > 60000) {
-                lastKeepAliveCall = now;
+            if (now - lastUserKeepAliveCall > 60000) {
+                lastUserKeepAliveCall = now;
                 fetch('/keep-alive', { method: 'POST' }).catch(() => {});
             }
         }
 
-        function startIdleMonitor() {
-            document.getElementById('userSessionBar').style.display = 'flex';
-            resetIdleTimer(true);
+        function startUserIdleMonitor() {
+            resetUserIdleTimer(true);
+            if (userIdleTimerInterval) clearInterval(userIdleTimerInterval);
 
-            if (idleTimerInterval) clearInterval(idleTimerInterval);
-            idleTimerInterval = setInterval(() => {
-                if (!isUserLoggedIn()) {
-                    clearInterval(idleTimerInterval);
-                    idleTimerInterval = null;
-                    return;
-                }
-
+            userIdleTimerInterval = setInterval(() => {
                 const expiresAt = parseInt(sessionStorage.getItem('user_idle_expires') || '0', 10);
                 const remainingMs = expiresAt - Date.now();
 
                 if (remainingMs <= 0) {
-                    clearInterval(idleTimerInterval);
-                    idleTimerInterval = null;
-                    logoutUser(true);
+                    clearInterval(userIdleTimerInterval);
+                    userIdleTimerInterval = null;
+                    userLogout(true);
                     return;
                 }
 
@@ -419,458 +538,360 @@
         }
 
         ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evtName => {
-            window.addEventListener(evtName, () => resetIdleTimer(false), { passive: true });
+            window.addEventListener(evtName, () => resetUserIdleTimer(false), { passive: true });
         });
 
-        async function logoutUser(isExpired = false) {
-            if (idleTimerInterval) {
-                clearInterval(idleTimerInterval);
-                idleTimerInterval = null;
-            }
-            sessionStorage.removeItem('login_pin');
-            sessionStorage.removeItem('user_idle_expires');
-
-            try {
-                await fetch('/logout', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ role: 'user' })
-                });
-            } catch (e) {}
-
-            if (isExpired) {
-                alert("장시간 활동이 없어 자동 로그아웃되었습니다.\n다시 로그인해주세요.");
-            } else {
-                alert("로그아웃되었습니다.");
-            }
-            window.location.replace('/');
-        }
-
-        window.addEventListener('DOMContentLoaded', () => {
-            const savedPin = sessionStorage.getItem('login_pin');
-            const expiresAt = parseInt(sessionStorage.getItem('user_idle_expires') || '0', 10);
-
-            if (savedPin) {
-                if (expiresAt && Date.now() >= expiresAt) {
-                    logoutUser(true);
-                    return;
-                }
-                document.getElementById('pinInput').value = savedPin;
-                fetchSchedule(false);
-            }
-        });
-
-        function switchUserMonth(monthVal) {
-            currentMonth = monthVal;
-            currentEngineers = schedulesByMonth[monthVal] || [];
-
-            document.getElementById('resTabCurr').classList.toggle('active', monthVal === CURRENT_MONTH);
-            document.getElementById('resTabNext').classList.toggle('active', monthVal === NEXT_MONTH);
-
-            document.getElementById('resCompanyName').innerText = `${currentCompany} (${currentMonth} 점검)`;
-            document.getElementById('resCompanySub').innerText = currentFixedTime
-                ? `고정 점검시각: ${currentFixedTime} · 엔지니어별 일정 확인 및 변경이 가능합니다.`
-                : `엔지니어별 일정 확인 완료 및 개별 일정 변경 요청이 가능합니다.`;
-
-            renderEngineers();
-        }
-
-        async function fetchSchedule(keepCurrentMonth = false) {
+        async function userLogin() {
             const pin = document.getElementById('pinInput').value.trim();
-            if (!pin) { alert("PIN 번호를 입력해주세요."); return; }
+            if (!pin) {
+                alert("PIN 번호를 입력해 주세요.");
+                document.getElementById('pinInput').focus();
+                return;
+            }
 
-            showLoading("인증 및 일정 정보를 확인 중입니다...");
+            showLoading("일정 정보를 조회하는 중입니다...");
             try {
                 const res = await fetch('/check-schedule', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ pin })
+                    body: JSON.stringify({ pin: pin })
                 });
                 const data = await res.json();
+
                 if (data.csrf_token) setCsrfToken(data.csrf_token);
 
                 if (data.status === 'admin_success') {
-                    sessionStorage.removeItem('login_pin');
-                    sessionStorage.removeItem('user_idle_expires');
                     window.location.href = data.redirect || '/admin';
                     return;
                 }
 
                 if (data.status === 'success') {
-                    sessionStorage.setItem('login_pin', pin);
-                    startIdleMonitor();
+                    currentCompany = data.company_name || '';
+                    if (data.current_month) currentMonthLabel = data.current_month;
+                    if (data.next_month) nextMonthLabel = data.next_month;
 
-                    currentCompany = data.company_name;
-                    currentFixedTime = data.fixed_time || '';
-                    schedulesByMonth = data.schedules_by_month || {};
-
-                    const currList = schedulesByMonth[CURRENT_MONTH] || [];
-                    const nextList = schedulesByMonth[NEXT_MONTH] || [];
-
-                    // 당월·익월 모두 등록된 경우에만 월 전환 버튼 노출
-                    const tabsEl = document.getElementById('userMonthTabs');
-                    tabsEl.style.display = (currList.length > 0 && nextList.length > 0) ? 'grid' : 'none';
-
-                    // 익월이 있으면 익월 우선, 없으면 당월 표시 (데이터 갱신 시에는 기존 보던 월 유지)
-                    let targetToShow = nextList.length > 0 ? NEXT_MONTH : CURRENT_MONTH;
-                    if (keepCurrentMonth && currentMonth && (schedulesByMonth[currentMonth] || []).length > 0) {
-                        targetToShow = currentMonth;
+                    if (data.schedules_by_month) {
+                        schedulesByMonth = data.schedules_by_month;
+                        const nextList = schedulesByMonth[nextMonthLabel] || [];
+                        const currList = schedulesByMonth[currentMonthLabel] || [];
+                        activeMonth = (nextList.length > 0 || currList.length === 0) ? nextMonthLabel : currentMonthLabel;
+                    } else {
+                        activeMonth = data.target_month || nextMonthLabel;
+                        schedulesByMonth = { [activeMonth]: data.schedules || [] };
                     }
 
-                    switchUserMonth(targetToShow);
                     document.getElementById('loginSection').style.display = 'none';
-                    document.getElementById('resultSection').style.display = 'block';
+                    document.getElementById('scheduleSection').style.display = 'block';
+                    document.getElementById('bannerCompanyName').innerText = `🏢 ${currentCompany}`;
+
+                    setupMonthButtons();
+                    switchUserMonth(activeMonth);
+                    startUserIdleMonitor();
                 } else {
-                    alert("❌ " + data.message);
+                    alert(data.message || "PIN 번호가 일치하지 않습니다.");
+                    document.getElementById('pinInput').value = '';
+                    document.getElementById('pinInput').focus();
                 }
             } catch (e) {
-                alert("통신 오류가 발생했습니다.");
+                alert("서버 통신 중 오류가 발생했습니다.");
             } finally {
                 hideLoading();
             }
         }
 
+        function setupMonthButtons() {
+            const keys = Object.keys(schedulesByMonth);
+            const row = document.getElementById('monthSwitchRow');
+            if (keys.length >= 2) {
+                document.getElementById('btnMonthCurr').innerText = `${currentMonthLabel} 일정`;
+                document.getElementById('btnMonthNext').innerText = `${nextMonthLabel} 일정`;
+                row.style.display = 'flex';
+            } else {
+                row.style.display = 'none';
+            }
+        }
+
+        function switchUserMonth(month) {
+            activeMonth = month;
+            document.getElementById('btnMonthCurr').classList.toggle('active', month === currentMonthLabel);
+            document.getElementById('btnMonthNext').classList.toggle('active', month === nextMonthLabel);
+            currentEngineers = schedulesByMonth[month] || [];
+            renderEngineers();
+        }
+
+        async function refreshUserSchedules() {
+            const pin = document.getElementById('pinInput').value.trim();
+            if (!pin) return;
+            const prevMonth = activeMonth;
+            await userLogin();
+            if (schedulesByMonth[prevMonth]) {
+                switchUserMonth(prevMonth);
+            }
+        }
+
+        async function userLogout(isExpired = false) {
+            if (userIdleTimerInterval) {
+                clearInterval(userIdleTimerInterval);
+                userIdleTimerInterval = null;
+            }
+            sessionStorage.removeItem('user_idle_expires');
+
+            try {
+                const res = await fetch('/logout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ role: 'user' })
+                });
+                const data = await res.json();
+                if (data.csrf_token) setCsrfToken(data.csrf_token);
+            } catch (e) {}
+
+            if (isExpired) {
+                alert("장시간 활동이 없어 자동 로그아웃되었습니다.\n다시 로그인해 주세요.");
+            }
+            window.location.href = '/';
+        }
+
         function renderEngineers() {
-            const listEl = document.getElementById('engineerList');
-            if (currentEngineers.length === 0) {
-                listEl.innerHTML = `<div class="eng-card" style="text-align:center; color:#8b949e;">등록된 점검 일정이 없습니다.</div>`;
+            const container = document.getElementById('engineerList');
+            if (!currentEngineers || currentEngineers.length === 0) {
+                container.innerHTML = `<div class="empty-box">현재 [${escapeHtml(activeMonth)}]에 등록된 점검 일정이 없거나 준비 중입니다.</div>`;
                 return;
             }
 
-            const isOnlyOne = (currentEngineers.length <= 1);
             let html = '';
+            currentEngineers.forEach(eng => {
+                const rowIdx = Number(eng.row_index);
+                const status = String(eng.상태 || '확인대기').trim();
 
-            currentEngineers.forEach((eng, idx) => {
-                const statusText = (eng.상태 || '확인대기').trim();
-                const isFinalized = isScheduleFinalized(statusText);
+                let badgeClass = 'badge-wait';
+                if (status.includes('완료')) badgeClass = 'badge-done';
+                else if (status.includes('변경요청')) badgeClass = 'badge-req';
 
-                let badgeClass = 'status-wait';
-                if (isFinalized) badgeClass = 'status-done';
-                else if (statusText.includes('변경요청')) badgeClass = 'status-req';
+                const isLocked = status.includes('완료') || status.includes('변경요청');
 
-                const confirmBtnLabel = statusText === '일정변경완료'
-                    ? '✅ 일정 변경 완료됨'
-                    : (statusText === '일정확인완료' ? '✅ 일정 확인 완료됨' : '✅ 일정 확인 완료');
-                const confirmDisabledAttr = isFinalized ? 'disabled' : '';
-                const reschedDisabledAttr = isFinalized ? 'disabled title="확정된 일정은 변경할 수 없습니다."' : '';
-                const delDisabledAttr = isOnlyOne ? 'disabled title="최소 1명의 엔지니어가 필요하므로 삭제할 수 없습니다."' : '';
+                const phoneVal = String(eng.연락처 || '').trim();
+                const birthVal = String(eng.생년월일 || '').trim();
+                const emailVal = String(eng.이메일 || '').trim();
 
-                const phoneVal = (eng.연락처 || '').trim();
-                const birthVal = (eng.생년월일 || '').trim();
-                const emailVal = (eng.이메일 || '').trim();
                 let infoParts = [];
-                if (phoneVal) infoParts.push(`<span class="eng-info-item">연락처: <b>${escapeHtml(phoneVal)}</b></span>`);
-                if (birthVal) infoParts.push(`<span class="eng-info-item">생년월일: <b>${escapeHtml(birthVal)}</b></span>`);
-                if (emailVal) infoParts.push(`<span class="eng-info-item">이메일: <b>${escapeHtml(emailVal)}</b></span>`);
+                if (phoneVal && phoneVal !== '-') infoParts.push(`<span class="eng-info-item">연락처: <b>${escapeHtml(phoneVal)}</b></span>`);
+                if (birthVal && birthVal !== '-') infoParts.push(`<span class="eng-info-item">생년월일: <b>${escapeHtml(birthVal)}</b></span>`);
+                if (emailVal && emailVal !== '-') infoParts.push(`<span class="eng-info-item">이메일: <b>${escapeHtml(emailVal)}</b></span>`);
                 const infoHtml = infoParts.length > 0
                     ? `<div class="eng-info">${infoParts.join('')}</div>`
                     : '';
 
+                const dtText = `${eng.점검일자 || '-'} ${eng.점검시간 || ''}`.trim();
+
                 html += `
                     <div class="eng-card">
                         <div class="eng-header">
-                            <span class="eng-name">👤 ${escapeHtml(eng.이름)} ${eng.성별 ? `<span style="font-size:13px; color:#8b949e; font-weight:normal;">(${escapeHtml(eng.성별)})</span>` : ''}</span>
-                            <span class="status-badge ${badgeClass}">${escapeHtml(statusText)}</span>
+                            <span class="eng-name">👤 ${escapeHtml(eng.이름)} 엔지니어</span>
+                            <span class="badge ${badgeClass}">${escapeHtml(status)}</span>
                         </div>
-                        <div class="eng-schedule-tag">📅 ${escapeHtml(eng.점검일자 || '일자미정')} &nbsp;|&nbsp; ⏰ ${escapeHtml(eng.점검시간 || '시간미정')}</div>
+                        <div class="eng-schedule-tag">📅 점검일시: ${escapeHtml(dtText)}</div>
                         ${infoHtml}
-                        ${eng.비고 ? `<div class="eng-note">📌 ${escapeHtml(eng.비고)}</div>` : ''}
                         <div class="eng-btn-row">
-                            <button type="button" id="confirmBtn_${idx}" class="btn-confirm-eng" ${confirmDisabledAttr} onclick="confirmSingleEngineer(${idx})">${confirmBtnLabel}</button>
-                            <button type="button" id="reschedBtn_${idx}" class="btn-resched-eng" ${reschedDisabledAttr} onclick="openRescheduleModal(${idx})">📅 일정 변경 요청</button>
-                            <button type="button" class="btn-small" onclick="openEditEngModal(${idx})">✏️ 수정</button>
-                            <button type="button" class="btn-small btn-del" ${delDisabledAttr} onclick="deleteEngineer(${idx})">🗑️ 삭제</button>
+                            <button type="button" class="btn-confirm-eng" ${isLocked ? 'disabled' : ''} onclick="confirmSingleEngineer(${rowIdx})">✅ 일정 확인</button>
+                            <button type="button" class="btn-resched-eng" ${isLocked ? 'disabled' : ''} onclick="openRescheduleModal(${rowIdx})">📅 일정 변경 요청</button>
+                            <button type="button" class="btn-small" onclick="openEditEngineerModal(${rowIdx})">✏️ 정보 수정</button>
+                            <button type="button" class="btn-small danger" onclick="deleteEngineer(${rowIdx})">🗑️ 삭제</button>
                         </div>
                     </div>
                 `;
             });
-            listEl.innerHTML = html;
+            container.innerHTML = html;
         }
 
-        async function confirmSingleEngineer(idx) {
-            const eng = currentEngineers[idx];
-            if (!eng || isScheduleFinalized(eng.상태)) return;
+        async function confirmSingleEngineer(rowIndex) {
+            const eng = currentEngineers.find(e => Number(e.row_index) === Number(rowIndex));
+            if (!eng) return;
+            if (!confirm(`[${eng.이름}] 엔지니어의 점검 일정(${eng.점검일자} ${eng.점검시간})을 확정하시겠습니까?`)) return;
 
-            if (!confirm(`[${eng.이름}] 엔지니어의 점검 일정(${eng.점검일자} ${eng.점검시간})을 확인 완료 처리하시겠습니까?`)) return;
+            await sendScheduleChange({
+                target_month: activeMonth,
+                row_index: rowIndex,
+                change_type: 'confirm_engineer'
+            }, "일정을 확정 처리하는 중입니다...");
+        }
 
-            const btn = document.getElementById(`confirmBtn_${idx}`);
-            const reschedBtn = document.getElementById(`reschedBtn_${idx}`);
-            if (btn) btn.disabled = true;
-            if (reschedBtn) reschedBtn.disabled = true;
+        function openAddEngineerModal() {
+            document.getElementById('addEngName').value = '';
+            document.getElementById('addEngGender').value = '';
+            document.getElementById('addEngBirth').value = '';
+            document.getElementById('addEngEmail').value = '';
+            document.getElementById('addEngPhone').value = '';
+            document.getElementById('addConsentPii').checked = false;
+            document.getElementById('addConsentProxy').checked = false;
+            document.getElementById('addEngineerModal').style.display = 'flex';
+        }
 
-            showLoading("일정 확인 완료 처리 중입니다...");
-            try {
-                const res = await fetch('/confirm-schedule', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        company_name: currentCompany,
-                        target_month: currentMonth,
-                        change_type: 'confirm_engineer',
-                        row_index: eng.row_index,
-                        target_engineer_name: eng.이름
-                    })
-                });
-                const data = await res.json();
-                if (data.status === 'success') {
-                    currentEngineers[idx].상태 = '일정확인완료';
-                    renderEngineers();
-                    alert(data.message);
-                    await fetchSchedule(true);
-                } else {
-                    if (btn) btn.disabled = false;
-                    if (reschedBtn) reschedBtn.disabled = false;
-                    alert("⚠️ " + data.message);
-                }
-            } catch (e) {
-                if (btn) btn.disabled = false;
-                if (reschedBtn) reschedBtn.disabled = false;
-                alert("통신 오류가 발생했습니다.");
-            } finally {
-                hideLoading();
+        async function submitAddEngineer() {
+            const name = document.getElementById('addEngName').value.trim();
+            const gender = document.getElementById('addEngGender').value.trim();
+            const birth = document.getElementById('addEngBirth').value.trim();
+            const email = document.getElementById('addEngEmail').value.trim();
+            const phone = document.getElementById('addEngPhone').value.trim();
+            const consentPii = document.getElementById('addConsentPii').checked;
+            const consentProxy = document.getElementById('addConsentProxy').checked;
+
+            if (!name || !gender || !birth || !email || !phone) {
+                alert("성함, 성별, 생년월일, 이메일, 연락처를 모두 입력해 주세요.");
+                return;
             }
+            if (!consentPii) {
+                alert("개인정보 수집·이용에 동의해 주세요.");
+                return;
+            }
+            if (!consentProxy) {
+                alert("대리 입력 시 대상자 본인의 사전 동의 확인란에 체크해 주세요.");
+                return;
+            }
+
+            closeModal('addEngineerModal');
+            await sendScheduleChange({
+                target_month: activeMonth,
+                change_type: 'add_engineer',
+                privacy_agreed: true,
+                person_data: {
+                    name: name,
+                    gender: gender,
+                    birth: birth,
+                    email: email,
+                    phone: phone
+                }
+            }, "출입 엔지니어를 등록하는 중입니다...");
         }
 
-        function openRescheduleModal(idx) {
-            const eng = currentEngineers[idx];
-            if (!eng || isScheduleFinalized(eng.상태)) return;
+        function openEditEngineerModal(rowIndex) {
+            const eng = currentEngineers.find(e => Number(e.row_index) === Number(rowIndex));
+            if (!eng) return;
+            document.getElementById('editEngRowIndex').value = eng.row_index;
+            document.getElementById('editEngName').value = eng.이름 || '';
+            document.getElementById('editEngGender').value = eng.성별 || '';
+            document.getElementById('editEngBirth').value = (eng.raw_birth || eng.생년월일 || '').replace(/^-$/, '');
+            document.getElementById('editEngEmail').value = (eng.raw_email || eng.이메일 || '').replace(/^-$/, '');
+            document.getElementById('editEngPhone').value = (eng.raw_phone || eng.연락처 || '').replace(/^-$/, '');
+            document.getElementById('editConsentPii').checked = false;
+            document.getElementById('editConsentProxy').checked = false;
+            document.getElementById('editEngineerModal').style.display = 'flex';
+        }
 
+        async function submitEditEngineer() {
+            const rowIndex = parseInt(document.getElementById('editEngRowIndex').value, 10);
+            const name = document.getElementById('editEngName').value.trim();
+            const gender = document.getElementById('editEngGender').value.trim();
+            const birth = document.getElementById('editEngBirth').value.trim();
+            const email = document.getElementById('editEngEmail').value.trim();
+            const phone = document.getElementById('editEngPhone').value.trim();
+            const consentPii = document.getElementById('editConsentPii').checked;
+            const consentProxy = document.getElementById('editConsentProxy').checked;
+
+            if (!name || !gender || !birth || !email || !phone) {
+                alert("성함, 성별, 생년월일, 이메일, 연락처를 모두 입력해 주세요.");
+                return;
+            }
+            if (!consentPii) {
+                alert("개인정보 수집·이용에 동의해 주세요.");
+                return;
+            }
+            if (!consentProxy) {
+                alert("대리 입력 시 대상자 본인의 사전 동의 확인란에 체크해 주세요.");
+                return;
+            }
+
+            closeModal('editEngineerModal');
+            await sendScheduleChange({
+                target_month: activeMonth,
+                row_index: rowIndex,
+                change_type: 'edit_engineer',
+                privacy_agreed: true,
+                person_data: {
+                    name: name,
+                    gender: gender,
+                    birth: birth,
+                    email: email,
+                    phone: phone
+                }
+            }, "엔지니어 정보를 수정하는 중입니다...");
+        }
+
+        function openRescheduleModal(rowIndex) {
+            const eng = currentEngineers.find(e => Number(e.row_index) === Number(rowIndex));
+            if (!eng) return;
             document.getElementById('reschedRowIndex').value = eng.row_index;
-            document.getElementById('reschedEngName').value = eng.이름;
-            document.getElementById('reschedTargetLabel').innerText = `대상: ${eng.이름} (현재 일정: ${eng.점검일자} ${eng.점검시간})`;
-            document.getElementById('reschedDate').value = eng.점검일자 || '';
-            document.getElementById('reschedTime').value = eng.점검시간 || '';
+            document.getElementById('reschedEngName').value = `${eng.이름} (기존: ${eng.점검일자} ${eng.점검시간})`;
+            document.getElementById('reschedNewDate').value = eng.점검일자 || '';
+            document.getElementById('reschedNewTime').value = (eng.점검시간 === '13:00') ? '13:00' : '10:00';
             document.getElementById('reschedReason').value = '';
             document.getElementById('rescheduleModal').style.display = 'flex';
         }
 
         async function submitReschedule() {
-            const rowIndex = document.getElementById('reschedRowIndex').value;
-            const engName = document.getElementById('reschedEngName').value;
-            const date = document.getElementById('reschedDate').value;
-            const time = document.getElementById('reschedTime').value;
+            const rowIndex = parseInt(document.getElementById('reschedRowIndex').value, 10);
+            const newDate = document.getElementById('reschedNewDate').value.trim();
+            const newTime = document.getElementById('reschedNewTime').value.trim();
             const reason = document.getElementById('reschedReason').value.trim();
 
-            if (!date || !time) {
-                alert("희망 일자, 희망 시간을 입력해주세요.");
+            if (!newDate) {
+                alert("변경 희망 일자를 선택해 주세요.");
+                return;
+            }
+            if (!reason) {
+                alert("변경 사유를 입력해 주세요.");
                 return;
             }
 
-            showLoading("일정 변경 요청을 접수 중입니다...");
-            try {
-                const res = await fetch('/confirm-schedule', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        company_name: currentCompany,
-                        target_month: currentMonth,
-                        change_type: 'request_reschedule',
-                        row_index: parseInt(rowIndex, 10),
-                        target_engineer_name: engName,
-                        reschedule_data: { date, time, reason }
-                    })
-                });
-                const data = await res.json();
-                if (data.status === 'success') {
-                    closeModal('rescheduleModal');
-                    alert(data.message);
-                    await fetchSchedule(true);
-                } else {
-                    alert("⚠️ " + data.message);
+            const picked = new Date(newDate + "T00:00:00");
+            const day = picked.getDay();
+            if (day === 0 || day === 6) {
+                alert("주말(토요일·일요일)은 정기점검 일자로 선택할 수 없습니다.");
+                return;
+            }
+
+            closeModal('rescheduleModal');
+            await sendScheduleChange({
+                target_month: activeMonth,
+                row_index: rowIndex,
+                change_type: 'request_reschedule',
+                reschedule_data: {
+                    date: newDate,
+                    time: newTime,
+                    reason: reason
                 }
-            } catch (e) {
-                alert("통신 오류가 발생했습니다.");
-            } finally {
-                hideLoading();
-            }
+            }, "일정 변경 요청을 접수하는 중입니다...");
         }
 
-        function openAddEngineerModal() {
-            document.getElementById('addEngName').value = '';
-            document.getElementById('addEngPhone').value = '';
-            document.getElementById('addEngBirth').value = '';
-            document.getElementById('addEngEmail').value = '';
-            document.getElementById('addEngModal').style.display = 'flex';
-        }
-
-        async function submitAddEngineer() {
-            const name = document.getElementById('addEngName').value.trim();
-            const gender = document.getElementById('addEngGender').value;
-            const phone = document.getElementById('addEngPhone').value.trim();
-            const birth = document.getElementById('addEngBirth').value.trim();
-            const email = document.getElementById('addEngEmail').value.trim();
-
-            if (!name || !phone || !birth || !email) {
-                alert("성함, 연락처, 생년월일, 이메일을 모두 입력해주세요.");
-                return;
-            }
-
-            const phoneDigits = phone.replace(/[^0-9]/g, '');
-            if (!/^01[016789]\d{8}$/.test(phoneDigits)) {
-                alert("연락처는 010으로 시작하는 숫자 11자리(예: 01012345678)로 입력해주세요.");
-                return;
-            }
-
-            showLoading("엔지니어를 등록 중입니다...");
-            try {
-                const res = await fetch('/confirm-schedule', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        company_name: currentCompany,
-                        target_month: currentMonth,
-                        change_type: 'add_engineer',
-                        person_data: { name, gender, phone: phoneDigits, birth, email }
-                    })
-                });
-                const data = await res.json();
-                if (data.status === 'success') {
-                    closeModal('addEngModal');
-                    alert(data.message);
-                    await fetchSchedule(true);
-                } else {
-                    alert("⚠️ " + data.message);
-                }
-            } catch (e) {
-                alert("통신 오류가 발생했습니다.");
-            } finally {
-                hideLoading();
-            }
-        }
-
-        function openEditEngModal(idx) {
-            const eng = currentEngineers[idx];
+        async function deleteEngineer(rowIndex) {
+            const eng = currentEngineers.find(e => Number(e.row_index) === Number(rowIndex));
             if (!eng) return;
+            if (!confirm(`[${eng.이름}] 엔지니어를 이번 점검 명단에서 제외(삭제)하시겠습니까?`)) return;
 
-            document.getElementById('editEngRowIndex').value = eng.row_index;
-            document.getElementById('editEngOrigName').value = eng.이름;
-
-            document.getElementById('editEngName').value = '';
-            document.getElementById('editEngGender').value = '남';
-            document.getElementById('editEngPhone').value = '';
-            document.getElementById('editEngBirth').value = '';
-            document.getElementById('editEngEmail').value = '';
-
-            document.getElementById('editEngModal').style.display = 'flex';
+            await sendScheduleChange({
+                target_month: activeMonth,
+                row_index: rowIndex,
+                change_type: 'delete_engineer'
+            }, "엔지니어 일정을 삭제하는 중입니다...");
         }
 
-        async function submitEditEngineer() {
-            const rowIndex = document.getElementById('editEngRowIndex').value;
-            const origName = document.getElementById('editEngOrigName').value;
-            const name = document.getElementById('editEngName').value.trim();
-            const gender = document.getElementById('editEngGender').value;
-            const phone = document.getElementById('editEngPhone').value.trim();
-            const birth = document.getElementById('editEngBirth').value.trim();
-            const email = document.getElementById('editEngEmail').value.trim();
-
-            if (!name || !phone || !birth || !email) {
-                alert("성함, 연락처, 생년월일, 이메일을 모두 입력해주세요.");
-                return;
-            }
-
-            const phoneDigits = phone.replace(/[^0-9]/g, '');
-            if (!/^01[016789]\d{8}$/.test(phoneDigits)) {
-                alert("연락처는 010으로 시작하는 숫자 11자리(예: 01012345678)로 입력해주세요.");
-                return;
-            }
-
-            showLoading("정보를 수정 중입니다...");
+        async function sendScheduleChange(payload, loadingMsg) {
+            showLoading(loadingMsg);
             try {
                 const res = await fetch('/confirm-schedule', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        company_name: currentCompany,
-                        target_month: currentMonth,
-                        change_type: 'edit_engineer',
-                        row_index: parseInt(rowIndex, 10),
-                        target_engineer_name: origName,
-                        person_data: { name, gender, phone: phoneDigits, birth, email }
-                    })
+                    body: JSON.stringify(payload)
                 });
                 const data = await res.json();
                 if (data.status === 'success') {
-                    closeModal('editEngModal');
-                    alert(data.message);
-                    await fetchSchedule(true);
+                    alert("✅ " + (data.message || "정상 처리되었습니다."));
+                    await refreshUserSchedules();
                 } else {
-                    alert("⚠️ " + data.message);
+                    alert("⚠️ " + (data.message || "처리 중 오류가 발생했습니다."));
                 }
             } catch (e) {
-                alert("통신 오류가 발생했습니다.");
-            } finally {
-                hideLoading();
-            }
-        }
-
-        async function deleteEngineer(idx) {
-            if (currentEngineers.length <= 1) {
-                alert("최소 1명의 엔지니어 일정이 유지되어야 하므로 삭제할 수 없습니다.");
-                return;
-            }
-
-            const eng = currentEngineers[idx];
-            if (!eng) return;
-            if (!confirm(`[${eng.이름}] 엔지니어를 목록에서 삭제하시겠습니까?`)) return;
-
-            showLoading("삭제 중입니다...");
-            try {
-                const res = await fetch('/confirm-schedule', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        company_name: currentCompany,
-                        target_month: currentMonth,
-                        change_type: 'delete_engineer',
-                        row_index: eng.row_index,
-                        target_engineer_name: eng.이름
-                    })
-                });
-                const data = await res.json();
-                if (data.status === 'success') {
-                    alert(data.message);
-                    await fetchSchedule(true);
-                } else {
-                    alert("⚠️ " + data.message);
-                }
-            } catch (e) {
-                alert("통신 오류가 발생했습니다.");
-            } finally {
-                hideLoading();
-            }
-        }
-
-        function openNoteModal() {
-            document.getElementById('noteInput').value = '';
-            document.getElementById('noteModal').style.display = 'flex';
-        }
-
-        async function submitNote() {
-            const note = document.getElementById('noteInput').value.trim();
-            if (!note) { alert("내용을 입력해주세요."); return; }
-
-            showLoading("비고를 등록 중입니다...");
-            try {
-                const res = await fetch('/confirm-schedule', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        company_name: currentCompany,
-                        target_month: currentMonth,
-                        change_type: 'add_note',
-                        note_content: note
-                    })
-                });
-                const data = await res.json();
-                if (data.status === 'success') {
-                    closeModal('noteModal');
-                    alert(data.message);
-                    await fetchSchedule(true);
-                } else {
-                    alert("⚠️ " + data.message);
-                }
-            } catch (e) {
-                alert("통신 오류가 발생했습니다.");
+                alert("서버 통신 중 오류가 발생했습니다.");
             } finally {
                 hideLoading();
             }

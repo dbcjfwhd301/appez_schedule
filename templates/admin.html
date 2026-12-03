@@ -386,7 +386,7 @@
             <h3>✏️ 일정 직접 수정</h3>
             <input type="hidden" id="editRowIndex">
             <div class="form-group"><label>업체명</label><input type="text" id="editCompany"></div>
-            <div class="form-group"><label>성함</label><input type="text" id="editName"></div>
+            <div class="form-group"><label>성함 (변경 시에만 실명 입력)</label><input type="text" id="editName"></div>
             <div class="form-group"><label>이메일</label><input type="email" id="editEmail" placeholder="example@company.com"></div>
             <div class="form-group"><label>점검일자</label><input type="date" id="editDate"></div>
             <div class="form-group"><label>점검시간 (텍스트)</label><input type="text" id="editTime" placeholder="예: 10:00"></div>
@@ -773,7 +773,6 @@
             };
 
             // 동일 (점검일자, 점검시간, 업체명) 그룹의 최초 row_index 계산
-            // -> 내용 확인 완료 후에도 동일 일시 내에서 같은 업체 바로 아래에 묶여서 정렬됨
             const companyGroupAnchor = {};
             processed.forEach(item => {
                 const key = `${item.점검일자 || ''}||${item.점검시간 || ''}||${item.업체명 || ''}`;
@@ -783,10 +782,6 @@
                 }
             });
 
-            // 정렬 우선순위:
-            // 1) 인원추가/정보수정 확인필요
-            // 2) 일정변경요청
-            // 3) 점검일자 -> 점검시간 -> 동일 업체 그룹 순서 -> 시트 등록 순(row_index)
             processed.sort((a, b) => {
                 const aConfirm = Boolean(getConfirmType(a));
                 const bConfirm = Boolean(getConfirmType(b));
@@ -921,7 +916,8 @@
                 : '🆕 추가 인원 상세 정보';
             document.getElementById('piiRowIndex').value = item.row_index;
             document.getElementById('piiCompany').innerText = item.업체명 || '-';
-            document.getElementById('piiName').innerText = item.이름 || '-';
+            // 확인필요 건에 한해 출입 보안 신청용 실명 표시
+            document.getElementById('piiName').innerText = item.실명 || item.이름 || '-';
             document.getElementById('piiDateTime').innerText = `${item.점검일자 || '-'} ${item.점검시간 || ''}`.trim();
             document.getElementById('piiGender').innerText = item.성별 || '-';
             document.getElementById('piiBirth').innerText = item.생년월일 || '-';
