@@ -131,7 +131,7 @@ def security_before_request():
 
 
 @app.after_request
-def add_no_cache_headers(response): 
+def add_no_cache_headers(response):
     if response.content_type and "text/html" in response.content_type:
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
@@ -165,6 +165,37 @@ def decrypt_pii(cipher_text):
         return cipher_suite.decrypt(text.encode("utf-8")).decode("utf-8")
     except Exception:
         return text
+
+
+def mask_name(name_str):
+    """복호화된 실명을 '홍*동' 형태로 마스킹"""
+    s = str(name_str or "").strip()
+    if not s or s == "-" or "*" in s:
+        return s
+    length = len(s)
+    if length == 1:
+        return "*"
+    if length == 2:
+        return s[0] + "*"
+    return s[0] + ("*" * (length - 2)) + s[-1]
+
+
+def resolve_updated_name(submitted_name, existing_cipher_name):
+    """
+    수정 화면에서 '홍*동' 상태 그대로 저장 시 기존 암호화 실명을 보존하고,
+    새 이름이 입력된 경우에만 새 이름을 암호화하여 반환
+    """
+    raw_input = str(submitted_name or "").strip()
+    existing_raw = str(existing_cipher_name or "").strip()
+    existing_plain = decrypt_pii(existing_raw)
+
+    if not raw_input:
+        return existing_raw if existing_raw.startswith("gAAAAAB") else encrypt_pii(existing_plain)
+
+    if "*" in raw_input or (existing_plain and raw_input == mask_name(existing_plain)):
+        return existing_raw if existing_raw.startswith("gAAAAAB") else encrypt_pii(existing_plain)
+
+    return encrypt_pii(raw_input)
 
 
 def get_target_months():
@@ -209,6 +240,7 @@ def _fetch_company_month_schedules(doc, target_month, company_name):
     for idx, raw_row in enumerate(records, start=2):
         row = {str(k).strip(): v for k, v in raw_row.items()}
         if str(row.get("업체명", "")).strip() == company_name:
+            dec_name = decrypt_pii(row.get("이름", ""))
             dec_phone = decrypt_pii(row.get("연락처", ""))
             dec_birth = decrypt_pii(row.get("생년월일", ""))
             dec_email = decrypt_pii(row.get("이메일", ""))
@@ -216,7 +248,7 @@ def _fetch_company_month_schedules(doc, target_month, company_name):
             result.append({
                 "row_index": idx,
                 "업체명": company_name,
-                "이름": str(row.get("이름", "")).strip(),
+                "이름": mask_name(dec_name),
                 "성별": str(row.get("성별", "")).strip(),
                 "연락처": mask_phone(dec_phone),
                 "raw_phone": dec_phone,
@@ -232,20 +264,17 @@ def _fetch_company_month_schedules(doc, target_month, company_name):
     return result
 
 
-def _fetch_admin_month_schedules(doc, target_month):
-    try:
-        sheet = doc.worksheet(target_month)
-    except Exception:
-        return []
-
-    records = sheet.get_all_records()
+def _format_admin_schedule_records(records):
     formatted_records = []
     for idx, raw_row in enumerate(records, start=2):
         row = {str(k).strip(): v for k, v in raw_row.items()}
+        dec_name = decrypt_pii(row.get("이름", ""))
+        masked_name = mask_name(dec_name)
         dec_birth = decrypt_pii(row.get("생년월일", ""))
         dec_phone = decrypt_pii(row.get("연락처", ""))
         dec_email = decrypt_pii(row.get("이메일", ""))
         note_val = str(row.get("비고", "")).strip()
+
         if "[추가확인필요]" in note_val or ("신규 엔지니어(" in note_val and "[추가확인완료]" not in note_val):
             confirm_type = "add"
         elif "[수정확인필요]" in note_val or ("정보 수정됨" in note_val and "[수정확인완료]" not in note_val):
@@ -253,10 +282,15 @@ def _fetch_admin_month_schedules(doc, target_month):
         else:
             confirm_type = ""
 
-        formatted_records.append({
+        # 확인완료된 일반 로그의 비고 문자열 내 실명도 함께 마스킹 처리
+        display_note = note_val
+        if not confirm_type and dec_name and len(dec_name) >= 2 and dec_name in display_note:
+            display_note = display_note.replace(dec_name, masked_name)
+
+        item = {
             "row_index": idx,
             "업체명": str(row.get("업체명", "")).strip(),
-            "이름": str(row.get("이름", "")).strip(),
+            "이름": masked_name,
             "성별": str(row.get("성별", "")).strip(),
             "생년월일": format_birthdate(dec_birth),
             "이메일": dec_email,
@@ -264,10 +298,23 @@ def _fetch_admin_month_schedules(doc, target_month):
             "점검일자": str(row.get("점검일자", "")).strip(),
             "점검시간": str(row.get("점검시간", "")).strip(),
             "상태": str(row.get("상태", "")).strip(),
-            "비고": note_val,
+            "비고": display_note,
             "confirm_type": confirm_type
-        })
+        }
+        # 출입 보안 신청 확인이 필요한 신규/수정 건에 한해서만 확인 팝업용 실명 제공
+        if confirm_type in ("add", "edit"):
+            item["실명"] = dec_name
+
+        formatted_records.append(item)
     return formatted_records
+
+
+def _fetch_admin_month_schedules(doc, target_month):
+    try:
+        sheet = doc.worksheet(target_month)
+    except Exception:
+        return []
+    return _format_admin_schedule_records(sheet.get_all_records())
 
 
 def _fetch_admin_companies(doc):
@@ -325,7 +372,7 @@ def normalize_company_name(company_str):
     return name.replace("펜타링크", "펜타린크")
 
 
-# ==================== [1] 통합 진입점(localhost:5000) 및 일반 사용자 라우트 ====================
+# ==================== [1] 통합 진입점 및 일반 사용자 라우트 ====================
 
 @app.route("/")
 def index():
@@ -424,19 +471,18 @@ def check_schedule():
     except Exception as e:
         return safe_error_response("check_schedule", e, "일정 조회 중 서버 오류가 발생했습니다.")
 
+
 @app.route("/keep-alive", methods=["POST"])
 def keep_alive():
     session.modified = True
     return jsonify({"status": "ok"})
 
 
-# [3] logout() 함수
 @app.route("/logout", methods=["POST"])
 def logout():
     data = request.get_json(silent=True) or {}
     role = str(data.get("role", "")).strip()
 
-    # 역할별로 해당 세션만 제거하여 다른 탭(관리자/업체) 세션 보호
     if role == "admin":
         session.pop("admin_logged_in", None)
     elif role == "user":
@@ -488,8 +534,10 @@ def confirm_schedule():
                         return target_idx
                 return None
             for idx, row in enumerate(records, start=2):
-                if str(row.get("업체명", "")).strip() == company_name and str(row.get("이름", "")).strip() == target_engineer_name:
-                    return idx
+                if str(row.get("업체명", "")).strip() == company_name:
+                    dec_row_name = decrypt_pii(row.get("이름", ""))
+                    if target_engineer_name in (dec_row_name, mask_name(dec_row_name)):
+                        return idx
             return None
 
         def is_finalized(row_num):
@@ -514,6 +562,9 @@ def confirm_schedule():
                 return jsonify({"status": "error", "message": "대상 엔지니어 일정을 찾지 못했습니다."})
 
         elif change_type == "add_engineer":
+            if not data.get("privacy_agreed"):
+                return jsonify({"status": "error", "message": "개인정보 수집·이용 및 대리 입력 사전 동의 확인이 필요합니다."}), 400
+
             name = str(person_data.get("name", "")).strip()
             gender = str(person_data.get("gender", "")).strip()
             phone_digits = re.sub(r"[^0-9]", "", str(person_data.get("phone", "")))
@@ -542,12 +593,11 @@ def confirm_schedule():
             else:
                 new_status = "확인대기"
 
-            # 상태(확인대기/일정변경요청/완료)와 무관하게 개인정보 확인·파기를 위해 항상 플래그 부여
             note_prefix = "[추가확인필요] "
 
             new_row = [""] * len(headers)
             if "업체명" in col_idx_map: new_row[col_idx_map["업체명"] - 1] = company_name
-            if "이름" in col_idx_map: new_row[col_idx_map["이름"] - 1] = name
+            if "이름" in col_idx_map: new_row[col_idx_map["이름"] - 1] = encrypt_pii(name)
             if "성별" in col_idx_map: new_row[col_idx_map["성별"] - 1] = gender
             if "연락처" in col_idx_map: new_row[col_idx_map["연락처"] - 1] = encrypt_pii(phone_digits)
             if "생년월일" in col_idx_map: new_row[col_idx_map["생년월일"] - 1] = encrypt_pii(birth)
@@ -558,12 +608,15 @@ def confirm_schedule():
 
             now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             if "비고" in col_idx_map:
-                new_row[col_idx_map["비고"] - 1] = f"{note_prefix}[{now_str}] 신규 엔지니어({name}) 추가됨"
+                new_row[col_idx_map["비고"] - 1] = f"{note_prefix}[{now_str}] 신규 엔지니어({mask_name(name)}) 추가됨"
 
             sheet.append_row(new_row)
             return jsonify({"status": "success", "message": "엔지니어가 추가되었습니다."})
 
         elif change_type == "edit_engineer":
+            if not data.get("privacy_agreed"):
+                return jsonify({"status": "error", "message": "개인정보 수집·이용 및 대리 입력 사전 동의 확인이 필요합니다."}), 400
+
             target_row_num = find_target_row()
             if not target_row_num:
                 return jsonify({"status": "error", "message": "수정할 엔지니어를 찾지 못했습니다."})
@@ -579,17 +632,21 @@ def confirm_schedule():
             if not re.fullmatch(r"01[016789]\d{8}", phone_digits):
                 return jsonify({"status": "error", "message": "연락처는 010으로 시작하는 숫자 11자리로 입력해주세요."}), 400
 
-            if "이름" in col_idx_map: sheet.update_cell(target_row_num, col_idx_map["이름"], name)
+            existing_row = records[target_row_num - 2]
+            final_enc_name = resolve_updated_name(name, existing_row.get("이름", ""))
+            final_masked_name = mask_name(decrypt_pii(final_enc_name))
+
+            if "이름" in col_idx_map: sheet.update_cell(target_row_num, col_idx_map["이름"], final_enc_name)
             if "성별" in col_idx_map: sheet.update_cell(target_row_num, col_idx_map["성별"], gender)
             if "연락처" in col_idx_map: sheet.update_cell(target_row_num, col_idx_map["연락처"], encrypt_pii(phone_digits))
             if "생년월일" in col_idx_map: sheet.update_cell(target_row_num, col_idx_map["생년월일"], encrypt_pii(birth))
             if "이메일" in col_idx_map: sheet.update_cell(target_row_num, col_idx_map["이메일"], encrypt_pii(email))
 
             if "비고" in col_idx_map:
-                orig_note = str(records[target_row_num - 2].get("비고", "")).strip()
+                orig_note = str(existing_row.get("비고", "")).strip()
                 prefix = "[추가확인필요] " if "[추가확인필요]" in orig_note else "[수정확인필요] "
                 now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                sheet.update_cell(target_row_num, col_idx_map["비고"], f"{prefix}[{now_str}] 엔지니어({name}) 정보 수정됨")
+                sheet.update_cell(target_row_num, col_idx_map["비고"], f"{prefix}[{now_str}] 엔지니어({final_masked_name}) 정보 수정됨")
             return jsonify({"status": "success", "message": "엔지니어 정보가 수정되었습니다."})
 
         elif change_type == "delete_engineer":
@@ -623,8 +680,8 @@ def confirm_schedule():
             req_time = str(reschedule_data.get("time", "")).strip()
             req_reason = str(reschedule_data.get("reason", "")).strip()
 
-            if not all([req_date, req_time, req_reason]):
-                return jsonify({"status": "error", "message": "희망 일자, 시간, 사유를 모두 입력해주세요."}), 400
+            if not all([req_date, req_time]):
+                return jsonify({"status": "error", "message": "희망 일자와 시간을 모두 입력해주세요."}), 400
 
             target_row_num = find_target_row()
             if not target_row_num:
@@ -636,7 +693,8 @@ def confirm_schedule():
             if "상태" in col_idx_map:
                 sheet.update_cell(target_row_num, col_idx_map["상태"], "일정변경요청")
             if "비고" in col_idx_map:
-                new_note = f"[일정변경요청] 희망일시: {req_date} {req_time} / 사유: {req_reason}"
+                reason_text = req_reason if req_reason else "사유 미입력"
+                new_note = f"[일정변경요청] 희망일시: {req_date} {req_time} / 사유: {reason_text}"
                 if current_note:
                     new_note += f" ({current_note})"
                 sheet.update_cell(target_row_num, col_idx_map["비고"], new_note)
@@ -660,6 +718,7 @@ def admin_page():
     next_m = f"{(now + relativedelta(months=1)).month}월"
     return render_template("admin.html", current_month=current_m, next_month=next_m)
 
+
 @app.route("/admin/init-data", methods=["GET"])
 def admin_init_data():
     try:
@@ -678,6 +737,7 @@ def admin_init_data():
     except Exception as e:
         return safe_error_response("admin_init_data", e, "초기 데이터를 불러오는 중 오류가 발생했습니다.")
 
+
 @app.route("/admin/get-schedules", methods=["POST"])
 def admin_get_schedules():
     data = request.get_json(silent=True) or {}
@@ -687,36 +747,7 @@ def admin_get_schedules():
 
     try:
         sheet = get_google_sheet(target_month)
-        records = sheet.get_all_records()
-
-        formatted_records = []
-        for idx, raw_row in enumerate(records, start=2):
-            row = {str(k).strip(): v for k, v in raw_row.items()}
-            dec_birth = decrypt_pii(row.get("생년월일", ""))
-            dec_phone = decrypt_pii(row.get("연락처", ""))
-            dec_email = decrypt_pii(row.get("이메일", ""))
-            note_val = str(row.get("비고", "")).strip()
-            if "[추가확인필요]" in note_val or ("신규 엔지니어(" in note_val and "[추가확인완료]" not in note_val):
-                confirm_type = "add"
-            elif "[수정확인필요]" in note_val or ("정보 수정됨" in note_val and "[수정확인완료]" not in note_val):
-                confirm_type = "edit"
-            else:
-                confirm_type = ""
-
-            formatted_records.append({
-                "row_index": idx,
-                "업체명": str(row.get("업체명", "")).strip(),
-                "이름": str(row.get("이름", "")).strip(),
-                "성별": str(row.get("성별", "")).strip(),
-                "생년월일": format_birthdate(dec_birth),
-                "이메일": dec_email,
-                "연락처": format_phone(dec_phone),
-                "점검일자": str(row.get("점검일자", "")).strip(),
-                "점검시간": str(row.get("점검시간", "")).strip(),
-                "상태": str(row.get("상태", "")).strip(),
-                "비고": note_val,
-                "confirm_type": confirm_type
-            })
+        formatted_records = _format_admin_schedule_records(sheet.get_all_records())
         return jsonify({"status": "success", "schedules": formatted_records})
     except Exception as e:
         return safe_error_response("admin_get_schedules", e, "시트 데이터를 불러오는 중 오류가 발생했습니다.")
@@ -727,6 +758,7 @@ def admin_confirm_added_engineer():
     data = request.get_json(silent=True) or {}
     target_month = str(data.get("target_month", "")).strip()
     row_index = data.get("row_index")
+    admin_password = str(data.get("admin_password", "")).strip()
 
     if target_month not in VALID_MONTH_SHEETS:
         return jsonify({"status": "error", "message": "유효하지 않은 월 시트입니다."}), 400
@@ -739,7 +771,21 @@ def admin_confirm_added_engineer():
         return jsonify({"status": "error", "message": "유효하지 않은 행 번호입니다."}), 400
 
     try:
-        sheet = get_google_sheet(target_month)
+        doc = get_spreadsheet_doc()
+
+        # 관리자 암호 재확인
+        if admin_password:
+            company_sheet = get_google_sheet("업체", doc=doc)
+            for raw_row in company_sheet.get_all_records():
+                row = {str(k).strip(): v for k, v in raw_row.items()}
+                comp = str(row.get("업체명", "")).strip().lower()
+                if comp in ("관리자", "admin"):
+                    stored_admin_pin = decrypt_pii(str(row.get("PIN", row.get("비밀번호", ""))).strip())
+                    if stored_admin_pin and not hmac.compare_digest(stored_admin_pin.encode("utf-8"), admin_password.encode("utf-8")):
+                        return jsonify({"status": "error", "message": "관리자 암호가 일치하지 않습니다."}), 403
+                    break
+
+        sheet = get_google_sheet(target_month, doc=doc)
         records = sheet.get_all_records()
         if row_index > len(records) + 1:
             return jsonify({"status": "error", "message": "대상 행을 찾을 수 없습니다."}), 404
@@ -747,16 +793,19 @@ def admin_confirm_added_engineer():
         headers = sheet.row_values(1)
         col_idx_map = {col_name.strip(): i + 1 for i, col_name in enumerate(headers)}
 
-        # 확인 완료 시 기재된 개인정보(성별, 생년월일, 이메일, 연락처) 즉시 삭제
+        # 확인 완료 시 기재된 개인정보(성별, 생년월일, 이메일, 연락처) 즉시 삭제 (암호화된 이름은 유지)
         for pii_col in ("성별", "생년월일", "이메일", "연락처"):
             if pii_col in col_idx_map:
                 sheet.update_cell(row_index, col_idx_map[pii_col], "")
 
-        # 비고 플래그 전환 ([추가확인필요] -> [추가확인완료])으로 최상단 고정 해제
-        # admin_confirm_added_engineer() 내 비고 플래그 전환 부분
+        # 비고 플래그 전환 ([추가확인필요] -> [추가확인완료]) 및 비고 내 실명 마스킹 정리
         if "비고" in col_idx_map:
-            current_note = str(records[row_index - 2].get("비고", "")).strip()
+            target_rec = records[row_index - 2]
+            dec_name = decrypt_pii(target_rec.get("이름", ""))
+            current_note = str(target_rec.get("비고", "")).strip()
             updated_note = current_note.replace("[추가확인필요]", "[추가확인완료]").replace("[수정확인필요]", "[수정확인완료]")
+            if dec_name and len(dec_name) >= 2 and dec_name in updated_note:
+                updated_note = updated_note.replace(dec_name, mask_name(dec_name))
             if "[추가확인완료]" not in updated_note and "[수정확인완료]" not in updated_note:
                 updated_note = f"[추가확인완료] {updated_note}".strip()
             sheet.update_cell(row_index, col_idx_map["비고"], updated_note)
@@ -767,6 +816,7 @@ def admin_confirm_added_engineer():
         })
     except Exception as e:
         return safe_error_response("admin_confirm_added_engineer", e)
+
 
 @app.route("/admin/process-reschedule", methods=["POST"])
 def admin_process_reschedule():
@@ -831,13 +881,19 @@ def admin_edit_schedule():
 
     try:
         sheet = get_google_sheet(target_month)
+        records = sheet.get_all_records()
         headers = sheet.row_values(1)
         col_idx_map = {col_name.strip(): i + 1 for i, col_name in enumerate(headers)}
+
+        existing_raw_name = ""
+        if 2 <= row_index <= len(records) + 1:
+            existing_raw_name = records[row_index - 2].get("이름", "")
 
         if "업체명" in col_idx_map and "업체명" in updated_data:
             sheet.update_cell(row_index, col_idx_map["업체명"], str(updated_data["업체명"]).strip())
         if "이름" in col_idx_map and "이름" in updated_data:
-            sheet.update_cell(row_index, col_idx_map["이름"], str(updated_data["이름"]).strip())
+            final_enc_name = resolve_updated_name(updated_data["이름"], existing_raw_name)
+            sheet.update_cell(row_index, col_idx_map["이름"], final_enc_name)
         if "이메일" in col_idx_map and "이메일" in updated_data:
             sheet.update_cell(row_index, col_idx_map["이메일"], encrypt_pii(updated_data["이메일"]))
         if "점검일자" in col_idx_map and "점검일자" in updated_data:
@@ -938,7 +994,7 @@ def admin_save_ocr_batch():
                 "message": f"이미 등록된 데이터가 존재합니다 ({detail_str}).\n기존 데이터를 모두 삭제한 뒤 새 일정으로 일괄 등록하시겠습니까?"
             })
 
-        # 2단계: 확인 완료 시 기존 데이터 일괄 삭제 후 신규 데이터 삽입
+        # 2단계: 확인 완료 시 기존 데이터 일괄 삭제 후 신규 데이터 삽입 (이름 암호화 적용)
         saved_summary = []
         default_headers = ["업체명", "이름", "성별", "연락처", "생년월일", "이메일", "점검일자", "점검시간", "상태", "비고"]
 
@@ -950,7 +1006,6 @@ def admin_save_ocr_batch():
                 headers = default_headers
                 sheet.append_row(headers)
 
-            # 기존 데이터 행(2행 ~ 마지막 행) 일괄 삭제
             total_rows = len(sheet.get_all_values())
             if total_rows >= 2:
                 sheet.delete_rows(2, total_rows)
@@ -963,7 +1018,7 @@ def admin_save_ocr_batch():
                 if "업체명" in col_idx_map:
                     new_row[col_idx_map["업체명"] - 1] = normalize_company_name(item.get("업체명", ""))
                 if "이름" in col_idx_map:
-                    new_row[col_idx_map["이름"] - 1] = str(item.get("이름", "")).strip()
+                    new_row[col_idx_map["이름"] - 1] = encrypt_pii(item.get("이름", ""))
                 if "점검일자" in col_idx_map:
                     new_row[col_idx_map["점검일자"] - 1] = str(item.get("점검일자", "")).strip()
                 if "점검시간" in col_idx_map:
@@ -1026,7 +1081,6 @@ def admin_edit_company():
     except (ValueError, TypeError):
         return jsonify({"status": "error", "message": "유효하지 않은 행 번호입니다."}), 400
 
-    # 일반 업체는 숫자 6자리 PIN 강제
     if comp_name.lower() not in ("관리자", "admin") and not re.fullmatch(r"\d{6}", new_pin):
         return jsonify({"status": "error", "message": "업체 접속 PIN 번호를 확인해주세요."})
 
